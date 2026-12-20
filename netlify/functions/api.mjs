@@ -31,8 +31,8 @@ export default async (req) => {
 
 async function join({ code, name, tz }) {
   const want = process.env.ACCESS_CODE;
-  if (!want) return json({ error: "The app owner hasn't set a family code yet (ACCESS_CODE in Netlify)." }, 400);
-  if (!sameSecret(String(code || "").trim().toLowerCase(), want.trim().toLowerCase())) return json({ error: "That code doesn't match. Check with whoever invited you." }, 403);
+  if (!want) return json({ error: "The app owner hasn't set a clearance code yet (ACCESS_CODE in Netlify)." }, 400);
+  if (!sameSecret(String(code || "").trim().toLowerCase(), want.trim().toLowerCase())) return json({ error: "Clearance denied. Check the code with whoever brought you in." }, 403);
   const p = { id: newId(9), token: newId(24), actKey: newId(12), name: String(name || "").trim().slice(0, 40) || "Friend",
     tz: validTz(tz) ? tz : "America/New_York", subs: [], phone: "", texts: false, morning: "07:30", tone: "friendly", joined: Date.now() };
   await savePerson(p);

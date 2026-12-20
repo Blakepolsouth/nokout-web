@@ -10,12 +10,12 @@ Runs on Netlify. Works as an app on iPhone and Android (Add to Home Screen).
 - **Reminders** as phone notifications at the right time (with Done / 10 more min buttons on Android).
 - **Morning rundown** each day at the time you pick.
 - **Texts** (optional) for each reminder, if Twilio is set up.
-- Private: people join with a family code.
+- Private: people join with a clearance code.
 
 ## Netlify settings (Site configuration → Environment variables)
 | Name | Needed? | What it is |
 |---|---|---|
-| `ACCESS_CODE` | Yes | The family code people type to join (not case-sensitive). |
+| `ACCESS_CODE` | Yes | The clearance code people type to join (not case-sensitive). |
 | `ANTHROPIC_API_KEY` | Recommended | Smarter sorting with Claude. Without it, the built-in sorter is used. |
 | `OPENAI_API_KEY` | Optional | Turns recordings into text on the server. More reliable on iPhone than the browser's own speech. |
 | `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_FROM` | Optional | Text messages. `TWILIO_FROM` is your Twilio number like +12295550123. |
