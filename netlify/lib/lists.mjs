@@ -13,6 +13,18 @@ const PATTERNS = [
   // for / on the grocery list: milk, eggs   |   grocery list: milk, eggs
   new RegExp(`\\b(?:and\\s+)?(?:(?:for|on|to)\\s+)?${OWN}${LIST_WORD}\\s+list\\s*(?:[:,-]|\\s+add\\b|\\s+we\\s+need\\b|\\s+needs\\b)?\\s+(.+)$`, "i"),
 ];
+
+/* Store talk without the word "list": "I need to get mayo at the grocery store", "grab milk from Publix",
+   "pick up light bulbs at Home Depot". Anything with a time or day stays a to-do ("pick up meds at CVS at 3"). */
+const STORES = "grocery(?:\\s+store)?|groceries|supermarket|(?:the\\s+)?store|publix|kroger|walmart|wal-mart|target|costco|aldi|sam'?s(?:\\s+club)?|home\\s+depot|lowe'?s|winn[- ]dixie|food\\s+lion|piggly\\s+wiggly|harris\\s+teeter|whole\\s+foods|trader\\s+joe'?s|dollar\\s+general|dollar\\s+tree|cvs|walgreens|tractor\\s+supply|bass\\s+pro|academy|ace(?:\\s+hardware)?|the\\s+hardware\\s+store|hardware\\s+store|farmers'?\\s+market";
+const STORE_RE = new RegExp(`\\b(?:and\\s+|also\\s+|then\\s+)*(?:(?:i|we)\\s+)?(?:(?:need|have|got|gotta|want)\\s+(?:to\\s+)?|should\\s+|must\\s+|remember\\s+to\\s+|don'?t\\s+forget\\s+(?:to\\s+)?|remind\\s+me\\s+to\\s+)?(?:get|buy|grab|pick\\s+up|pickup|order)\\s+(.+?)\\s+(?:at|from|@)\\s+(?:the\\s+)?(${STORES})\\b`, "i");
+const TIMEY = /\b(?:today|tonight|tomorrow|tmrw|morning|afternoon|evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|noon|midnight|weekend|next\s+week|every|daily|\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)|at\s+\d{1,2}(?::\d{2})?\b|in\s+\d+\s+(?:min|hour))/i;
+const storeName = st => {
+  const n = st.toLowerCase().replace(/^the\s+/, "");
+  if (/^(?:grocery(?:\s+store)?|groceries|supermarket|store|publix|kroger|aldi|winn[- ]dixie|food\s+lion|piggly\s+wiggly|harris\s+teeter|whole\s+foods|trader\s+joe'?s)$/.test(n)) return "Grocery";
+  if (/hardware/.test(n)) return "Hardware";
+  return n.replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/'S\b/g, "'s").replace(/^Cvs$/, "CVS");
+};
 const NOT_LIST = /^(?:to[- ]?do|todo|task|my|the|our|a|this|that|reminder)s?$/i;
 
 /* Normalize a list name: "groceries", "shopping", "food" → "Grocery". */
@@ -57,6 +69,15 @@ export function pullLists(text) {
         found = true;
         break;
       }
+    }
+    // store talk: "I need to get mayo at the grocery store"
+    let sm, g2 = 0;
+    while ((sm = s.match(STORE_RE)) && g2++ < 4) {
+      if (TIMEY.test(sm[0]) || TIMEY.test(s.slice(sm.index + sm[0].length, sm.index + sm[0].length + 25))) break;
+      const items = splitThings(sm[1]);
+      if (!items.length) break;
+      adds.push({ list: storeName(sm[2]), items });
+      s = (s.slice(0, sm.index) + " " + s.slice(sm.index + sm[0].length)).replace(/\s+/g, " ").replace(/^[\s,.;]+|[\s,;]+$/g, "");
     }
     if (s.replace(/[^a-z0-9]/gi, "").length > 1) left.push(s);
   }
