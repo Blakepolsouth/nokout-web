@@ -18,6 +18,25 @@ const DAYS = { sunday: 0, sun: 0, monday: 1, mon: 1, tuesday: 2, tue: 2, tues: 2
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, "forty-five": 45, fortyfive: 45, a: 1, an: 1 };
 const num = s => (s in NUM ? NUM[s] : parseFloat(s));
 
+/* Finds a heads-up request anywhere in a phrase. Returns the minutes and the phrase with that part (and its wrapper words) taken out. */
+const HU_N = "(half\\s+an?|\\d+(?:\\.\\d+)?|an?|one|two|three|four|five|ten|fifteen|twenty|thirty|forty-five|forty|sixty|ninety)";
+const HU_U = "(min(?:ute)?s?|hours?|hrs?|hr)";
+const HU_TAIL = "(?:\\s+(?:before(?:hand)?|ahead(?:\\s+of\\s+(?:time|it|that|this))?|early|prior(?:\\s+to\\s+(?:it|that|this))?|first))?(?:\\s+(?:that|it|this|then))?";
+const HU_A = new RegExp(`\\b(?:a\\s+|an\\s+)?${HU_N}[\\s-]*${HU_U}(?:'s)?\\s+(?:heads[- ]?up|warning|notice|reminder|alert|ping|nudge)${HU_TAIL}`, "i");
+const HU_B = new RegExp(`\\b${HU_N}[\\s-]*${HU_U}\\s+(?:before(?:hand)?|ahead(?:\\s+of\\s+(?:time|it|that|this))?|early|prior(?:\\s+to\\s+(?:it|that|this))?)(?:\\s+(?:that|it|this|then))?`, "i");
+const HU_DAY = /\b(?:the\s+)?(?:day|night)\s+before(?:\s+(?:that|it|this))?\b/i;
+const HU_WRAP = /\b(?:and\s+)?(?:(?:i\s+(?:want|need|would\s+like)|i'?d\s+like|please|also)\s+)*(?:(?:remind|notify|alert|warn|ping|text|tell|nudge)\s+me|(?:send|give|get)\s+me|set\s+(?:a\s+)?(?:reminder|alert)|with)?\s*(?:(?:a|an)\s+)?(?:heads[- ]?up|reminder|warning|notice|alert|nudge)?\s*$/i;
+export function headsUp(str) {
+  let early = null, m, rest = " " + str + " ";
+  const cut = mm => { const i = rest.indexOf(mm[0]); const before = rest.slice(0, i), after = rest.slice(i + mm[0].length);
+    rest = before.replace(HU_WRAP, " ") + " " + after.replace(/^\s*(?:that|it|this)\b/i, " "); };
+  const mins = (n, u) => { const half = /half/i.test(n); const v = half ? 0.5 : num(n.toLowerCase()); const r = /^h/i.test(u) || half ? v * 60 : v; return Math.round(half && /^m/i.test(u) ? 30 : r); };
+  if ((m = rest.match(HU_A)) || (m = rest.match(HU_B))) { early = mins(m[1], m[2]); cut(m); }
+  else if ((m = rest.match(HU_DAY))) { early = 1440; cut(m); }
+  if (early != null) rest = rest.replace(/\b(?:remind|notify|alert|warn|ping)\s+me\s*$/i, " ").replace(/\s+/g, " ");
+  return { early: early || early === 0 ? early : null, rest };
+}
+
 /* 1. Split a ramble into separate to-dos. */
 export function splitItems(text) {
   const out = [];
@@ -45,12 +64,13 @@ export function splitItems(text) {
     });
     if (cur) out.push(cur);
   }
-  // "…, remind me 15 minutes before" belongs to the to-do just before it
-  const HEADS = /^(?:and\s+)?(?:remind\s+me\s+|give\s+me\s+(?:a\s+|an\s+)?(?:heads[- ]?up\s+)?|send\s+me\s+(?:a\s+|an\s+)?|warn\s+me\s+|ping\s+me\s+|with\s+(?:a\s+|an\s+)?|heads[- ]?up\s+|(?:a|an)\s+)?(?:the\s+day\s+before|(?:half\s+an?|[\w.-]+)[\s-]*(?:min(?:ute)?s?|hours?|hrs?|hr)(?:'s)?\s+(?:before|ahead|early|beforehand|prior|heads[- ]?up|warning|notice|reminder|alert|ping))\b/i;
+  // "…, remind me 15 minutes before" or "I want a 30 minute heads up" belongs to the to-do just before it
   const merged = [];
-  for (const s of out.map(x => x.trim()).filter(x => x.length > 1)) {
-    if (merged.length && HEADS.test(s)) merged[merged.length - 1] += " " + s;
-    else merged.push(s);
+  for (const x of out.map(x => x.trim()).filter(x => x.length > 1)) {
+    const hu = headsUp(x);
+    const leftover = hu.rest.replace(/[^a-z0-9]+/gi, " ").trim();
+    if (merged.length && hu.early != null && !leftover) merged[merged.length - 1] += " " + x;
+    else merged.push(x);
   }
   return merged;
 }
@@ -80,18 +100,10 @@ export function readOne(raw, now, tz) {
   else if ((m = take(/\b(?:every\s+week|weekly)\b/i))) repeat = "weekly";
 
   // heads-up asked for: "remind me 15 minutes before", "an hour before", "the day before", "30 min ahead of time"
-  let early = null;
-  const N = "(half\\s+an?|\\d+(?:\\.\\d+)?|an?|one|two|three|four|five|ten|fifteen|twenty|thirty|forty-five|forty)";
-  const U = "(min(?:ute)?s?|hours?|hrs?|hr)";
-  const toMin = (n, u) => { const h = /half/i.test(n); const v = h ? 0.5 : num(n.toLowerCase()); return Math.round(/^h/i.test(u) || h ? v * 60 : v) || (h ? 30 : null); };
-  if ((m = take(new RegExp(`\\b(?:and\\s+)?(?:give\\s+me\\s+|send\\s+me\\s+|with\\s+)?(?:a\\s+|an\\s+)?${N}[\\s-]*${U}(?:'s)?\\s+(?:heads[- ]?up|warning|notice|reminder|alert|ping)(?:\\s+(?:before|ahead|beforehand|first))?\\b`, "i")))) early = toMin(m[1], m[2]);
-  if (early != null) {}
-  else if ((m = take(/\b(?:and\s+)?(?:remind\s+me\s+|give\s+me\s+a\s+heads[- ]?up\s+|warn\s+me\s+|ping\s+me\s+|heads[- ]?up\s+)?(?:the\s+)?day\s+before\b/i))) early = 1440;
-  else if ((m = take(/\b(?:and\s+)?(?:remind\s+me\s+|give\s+me\s+a\s+heads[- ]?up\s+|warn\s+me\s+|ping\s+me\s+|heads[- ]?up\s+)?(half\s+an?|\d+(?:\.\d+)?|an?|one|two|three|four|five|ten|fifteen|twenty|thirty|forty-five|forty)\s*(min(?:ute)?s?|hours?|hrs?)\s+(?:before|ahead(?:\s+of\s+time)?|early|beforehand|prior)\b/i))) {
-    const n = /half/i.test(m[1]) ? 0.5 : num(m[1].toLowerCase());
-    early = Math.round(/^h/i.test(m[2]) || /half/i.test(m[1]) ? n * 60 : n);
-    if (/half/i.test(m[1]) && /^min/i.test(m[2])) early = 30;
-  }
+  // heads-up asked for ("remind me 30 minutes before", "a 30 minute heads up", "an hour's notice", "the day before")
+  const hu = headsUp(s);
+  const early = hu.early;
+  s = hu.rest;
 
   // relative: in 20 minutes / in an hour / in half an hour / in 2 days
   if ((m = take(/\bin\s+(?:about\s+)?half\s+an?\s+hour\b/i))) rel = 30 * 60e3;
