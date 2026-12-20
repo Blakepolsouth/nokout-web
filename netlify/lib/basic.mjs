@@ -46,7 +46,7 @@ export function splitItems(text) {
     if (cur) out.push(cur);
   }
   // "…, remind me 15 minutes before" belongs to the to-do just before it
-  const HEADS = /^(?:and\s+)?(?:remind\s+me\s+|give\s+me\s+a\s+heads[- ]?up\s+|warn\s+me\s+|ping\s+me\s+|heads[- ]?up\s+)?(?:the\s+day\s+before|(?:half\s+an?|[\w.-]+)\s*(?:min(?:ute)?s?|hours?|hrs?)\s+(?:before|ahead|early|beforehand|prior))\b/i;
+  const HEADS = /^(?:and\s+)?(?:remind\s+me\s+|give\s+me\s+(?:a\s+|an\s+)?(?:heads[- ]?up\s+)?|send\s+me\s+(?:a\s+|an\s+)?|warn\s+me\s+|ping\s+me\s+|with\s+(?:a\s+|an\s+)?|heads[- ]?up\s+|(?:a|an)\s+)?(?:the\s+day\s+before|(?:half\s+an?|[\w.-]+)[\s-]*(?:min(?:ute)?s?|hours?|hrs?|hr)(?:'s)?\s+(?:before|ahead|early|beforehand|prior|heads[- ]?up|warning|notice|reminder|alert|ping))\b/i;
   const merged = [];
   for (const s of out.map(x => x.trim()).filter(x => x.length > 1)) {
     if (merged.length && HEADS.test(s)) merged[merged.length - 1] += " " + s;
@@ -81,7 +81,12 @@ export function readOne(raw, now, tz) {
 
   // heads-up asked for: "remind me 15 minutes before", "an hour before", "the day before", "30 min ahead of time"
   let early = null;
-  if ((m = take(/\b(?:and\s+)?(?:remind\s+me\s+|give\s+me\s+a\s+heads[- ]?up\s+|warn\s+me\s+|ping\s+me\s+|heads[- ]?up\s+)?(?:the\s+)?day\s+before\b/i))) early = 1440;
+  const N = "(half\\s+an?|\\d+(?:\\.\\d+)?|an?|one|two|three|four|five|ten|fifteen|twenty|thirty|forty-five|forty)";
+  const U = "(min(?:ute)?s?|hours?|hrs?|hr)";
+  const toMin = (n, u) => { const h = /half/i.test(n); const v = h ? 0.5 : num(n.toLowerCase()); return Math.round(/^h/i.test(u) || h ? v * 60 : v) || (h ? 30 : null); };
+  if ((m = take(new RegExp(`\\b(?:and\\s+)?(?:give\\s+me\\s+|send\\s+me\\s+|with\\s+)?(?:a\\s+|an\\s+)?${N}[\\s-]*${U}(?:'s)?\\s+(?:heads[- ]?up|warning|notice|reminder|alert|ping)(?:\\s+(?:before|ahead|beforehand|first))?\\b`, "i")))) early = toMin(m[1], m[2]);
+  if (early != null) {}
+  else if ((m = take(/\b(?:and\s+)?(?:remind\s+me\s+|give\s+me\s+a\s+heads[- ]?up\s+|warn\s+me\s+|ping\s+me\s+|heads[- ]?up\s+)?(?:the\s+)?day\s+before\b/i))) early = 1440;
   else if ((m = take(/\b(?:and\s+)?(?:remind\s+me\s+|give\s+me\s+a\s+heads[- ]?up\s+|warn\s+me\s+|ping\s+me\s+|heads[- ]?up\s+)?(half\s+an?|\d+(?:\.\d+)?|an?|one|two|three|four|five|ten|fifteen|twenty|thirty|forty-five|forty)\s*(min(?:ute)?s?|hours?|hrs?)\s+(?:before|ahead(?:\s+of\s+time)?|early|beforehand|prior)\b/i))) {
     const n = /half/i.test(m[1]) ? 0.5 : num(m[1].toLowerCase());
     early = Math.round(/^h/i.test(m[2]) || /half/i.test(m[1]) ? n * 60 : n);
@@ -125,8 +130,8 @@ export function readOne(raw, now, tz) {
   // clock time
   if ((m = take(/\b(?:at\s+|by\s+|around\s+)?noon\b/i))) { h = 12; ampm = "pm"; }
   else if ((m = take(/\b(?:at\s+|by\s+)?midnight\b/i))) { h = 23; mi = 59; ampm = "pm"; }
-  else if ((m = take(/\b(?:at|by|around|@)\s+(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|o'?clock)?(?=\s|$)/i))
-        || (m = take(/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)(?=\s|$)/i))
+  else if ((m = take(/\b(?:at|by|around|@)\s+(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|o'?clock)?(?=[\s,.;!?]|$)/i))
+        || (m = take(/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)(?=[\s,.;!?]|$)/i))
         || (m = take(/\b(\d{1,2}):(\d{2})\b()/))) {
     h = +m[1]; mi = m[2] ? +m[2] : 0;
     const ap = (m[3] || "").toLowerCase().replace(/\./g, "");
