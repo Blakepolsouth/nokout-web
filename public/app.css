@@ -196,3 +196,10 @@ label.check, .seg label { font-family: var(--body); font-size: 15px; letter-spac
 .grade::before { content: ""; width: 5px; height: 5px; border-radius: 50%; border: 1px solid currentColor; }
 .grade.gA::before { background: var(--ground); border-color: var(--ground); }
 .body small { white-space: nowrap; max-width: none; }
+
+/* Back to Bird Dog's Bebas for the logo and button; tagline under the logo */
+:root { --stencil: var(--label); }
+.mark { letter-spacing: .05em; }
+.mark.small { font-size: 36px; }
+.talk-word { font-size: 30px; letter-spacing: .08em; }
+.tagline { margin: 10px 0 0; font: 400 22px/1.1 var(--label); letter-spacing: .08em; text-transform: uppercase; color: var(--brass); }

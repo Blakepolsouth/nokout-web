@@ -1,5 +1,7 @@
 # Nokout (web)
 
+**Say it. Forget it. Get it done.**
+
 Tap one button, say everything on your mind, and Nokout turns it into a sorted to-do list with reminders.
 Runs on Netlify. Works as an app on iPhone and Android (Add to Home Screen).
 

@@ -1,7 +1,7 @@
 {
   "name": "Nokout",
   "short_name": "Nokout",
-  "description": "Tap, talk, and get a sorted to-do list with reminders.",
+  "description": "Say it. Forget it. Get it done.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#1F241C",
