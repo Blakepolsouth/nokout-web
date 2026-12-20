@@ -153,7 +153,8 @@ function setState(s) {
 async function start() {
   finalText = ""; showHeard("");
   const useRecorder = CFG && CFG.transcribe && window.MediaRecorder && navigator.mediaDevices;
-  if (!useRecorder && !SR) { openType("Voice isn't supported in this browser. Type it, or use the mic on your keyboard."); return; }
+  // iPhone home-screen apps can't use the built-in speech, so go straight to the keyboard mic there
+  if (!useRecorder && (!SR || (isiOS && standalone))) { openType("Tap the mic on your keyboard and talk. Then tap Sort it."); return; }
   setState("listening");
   stopTimer = setTimeout(() => state === "listening" && stop(), 120000);  // 2 minute cap
   if (useRecorder) return startRecorder();
@@ -176,11 +177,11 @@ function startSpeech() {
   rec.onerror = e => {
     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
       setState("idle"); clearTimeout(stopTimer);
-      openType("The microphone is blocked. Allow it in your browser settings, or type it here.");
+      openType("Tap the mic on your keyboard and talk. Then tap Sort it.");
     }
   };
   rec.onend = () => { if (state === "listening") { try { rec.start(); } catch { stop(); } } };  // keeps going through pauses
-  try { rec.start(); } catch { setState("idle"); openType("Couldn't start the microphone. Type it here."); }
+  try { rec.start(); } catch { setState("idle"); clearTimeout(stopTimer); openType("Tap the mic on your keyboard and talk. Then tap Sort it."); }
 }
 
 async function startRecorder() {
@@ -256,6 +257,7 @@ async function sortText(text) {
 /* typing instead */
 function openType(msg) {
   $("typeBox").hidden = false; $("typeIt").hidden = true;
+  $("typeText").placeholder = msg ? "Tap the mic on your keyboard and talk…" : "Call mom at 3, pay the power bill Friday, take vitamins every morning";
   if (msg) toast(msg);
   $("typeText").focus();
 }
