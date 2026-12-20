@@ -21,7 +21,8 @@ export async function runTick(now = Date.now()) {
       if (early && g !== "C" && t.warned !== t.at && t.sent !== t.at && t.at > now && t.at - now <= early) {
         if (t.at - now > 2 * 60e3) {   // skip if it's due in a couple of minutes anyway
           const mins = Math.round((t.at - now) / 60e3);
-          await pushTo(p, { title: `⏳ ${g} · ${t.title}`, body: `In ${mins} min (${fmtTime(t.at, tz)})`, tag: "w-" + t.id, task: t.id, u: p.id, k: p.actKey });
+          await pushTo(p, { title: `⏳ ${g} · ${t.title}`, body: `In ${mins} min (${fmtTime(t.at, tz)})`, tag: "w-" + t.id, task: t.id, u: p.id, k: p.actKey,
+            alert: { kind: "warn", id: t.id, title: t.title, grade: g, at: t.at, mins } });
           if (await textTo(p, `Nokout ${g}: ${t.title} in ${mins} min (${fmtTime(t.at, tz)})`)) out.texts++;
           out.early++;
         }
@@ -32,7 +33,8 @@ export async function runTick(now = Date.now()) {
       if (t.sent === t.at || t.at > now) continue;
       if (now - t.at <= 30 * 60e3) {
         const line = nudge(p, now);
-        await pushTo(p, { title: `👊 ${g} · ${t.title}`, body: line || "Now", tag: "t-" + t.id, task: t.id, u: p.id, k: p.actKey, stay: g === "A" });
+        await pushTo(p, { title: `👊 ${g} · ${t.title}`, body: line || "Now", tag: "t-" + t.id, task: t.id, u: p.id, k: p.actKey, stay: g === "A",
+          alert: { kind: "due", id: t.id, title: t.title, grade: g, at: t.at, line } });
         if (g !== "C" && await textTo(p, `Nokout ${g}: ${t.title} — now${line ? ". " + line : ""}`)) out.texts++;
         out.reminders++;
       }

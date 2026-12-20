@@ -415,6 +415,44 @@ async function getApp() {
 document.querySelectorAll("[data-get-app]").forEach(b => (b.onclick = getApp));
 showGetApp();
 
+/* ---------- alert screen (half-screen, like Bird Dog's "On point") ---------- */
+let alertNow = null;
+function showAlert(a) {
+  if (!a || !a.id) return;
+  alertNow = a;
+  const warn = a.kind === "warn", g = a.grade || "B";
+  const at = a.at ? new Date(a.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  $("alertKind").textContent = warn ? `Heads-up · ${a.mins || ""} min out` : "Go time";
+  $("alertGrade").textContent = g; $("alertGrade").className = "grade big g" + g;
+  $("alertTitle").textContent = a.title;
+  $("alertWhen").textContent = warn ? `Due at ${at}` : at ? `Due now · ${at}` : "Due now";
+  $("alertLine").textContent = warn ? "" : (a.line || "");
+  $("alertLine").hidden = !$("alertLine").textContent;
+  $("alertSnooze").hidden = warn;
+  $("alertDone").textContent = warn ? "Already done" : "Done";
+  const el = $("alert");
+  el.className = "alert" + (warn ? " warn" : "") + (g === "A" ? " a" : "");
+  el.hidden = $("alertBack").hidden = false;
+  requestAnimationFrame(() => el.classList.add("in"));
+  if (navigator.vibrate) try { navigator.vibrate(warn ? [120] : [200, 100, 200]); } catch {}
+}
+function hideAlert() { $("alert").classList.remove("in"); $("alert").hidden = $("alertBack").hidden = true; alertNow = null; }
+$("alertX").onclick = $("alertBack").onclick = hideAlert;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("alert").hidden) hideAlert(); });
+$("alertDone").onclick = async () => {
+  const a = alertNow; hideAlert(); if (!a || a.id === "test") return;
+  try { TASKS = (await api("tasks", { op: "edit", id: a.id, done: true })).tasks; render(); toast("Handled"); } catch (e) { toast(e.message); }
+};
+$("alertSnooze").onclick = async () => {
+  const a = alertNow; hideAlert(); if (!a || a.id === "test") return;
+  try { TASKS = (await api("tasks", { op: "edit", id: a.id, at: Date.now() + 10 * 60e3 })).tasks; render(); toast("Back in 10 minutes"); } catch (e) { toast(e.message); }
+};
+navigator.serviceWorker?.addEventListener("message", e => { if (e.data?.type === "alert") showAlert(e.data.alert); });
+(() => {  // opened by tapping a notification while the app was closed
+  const q = new URLSearchParams(location.search).get("alert"); if (!q) return;
+  try { history.replaceState(null, "", "/"); setTimeout(() => KEY && showAlert(JSON.parse(q)), 600); } catch {}
+})();
+
 /* refresh when coming back to the app, or when a notification button was used */
 document.addEventListener("visibilitychange", () => { if (!document.hidden && KEY && CFG) loadTasks().catch(() => {}); });
 navigator.serviceWorker?.addEventListener("message", e => { if (e.data?.type === "refresh") loadTasks().catch(() => {}); });

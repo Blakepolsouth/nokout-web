@@ -112,7 +112,8 @@ const num = v => (v == null || v === "" ? null : Number.isFinite(+v) ? +v : null
 const rep = v => (["daily", "weekdays", "weekly"].includes(v) ? v : null);
 
 async function test(p) {
-  const n = await pushTo(p, { title: "👊 Nokout is set", body: "This is what a reminder looks like.", tag: "test" });
+  const n = await pushTo(p, { title: "👊 A · Test run", body: "This is what a reminder looks like.", tag: "test", stay: true,
+    alert: { kind: "due", id: "test", title: "Test run", grade: "A", at: Date.now(), line: "This is what a reminder looks like." } });
   const t = await textTo(p, "Nokout: texts are working. Reply STOP to stop texts.");
   return json({ pushed: n, texted: t });
 }
