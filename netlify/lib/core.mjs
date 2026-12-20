@@ -28,7 +28,7 @@ export async function people() {
 export const savePerson = p => store().setJSON("p/" + p.id, p);
 export const tzOf = p => (p && validTz(p.tz) ? p.tz : "America/New_York");
 export const publicPerson = p => ({ id: p.id, name: p.name, tz: tzOf(p), hasPush: !!(p.subs && p.subs.length),
-  phone: p.phone || "", texts: !!p.texts, morning: p.morning ?? "07:30", tone: p.tone || "friendly", early: p.early ?? 15 });
+  phone: p.phone || "", texts: !!p.texts, morning: p.morning ?? "07:30", tone: p.tone || "friendly", early: p.early ?? 15, house: p.house || "" });
 
 /* To-dos: one list per person. */
 export const getTasks = async id => (await store().get("t/" + id, { type: "json" })) || [];

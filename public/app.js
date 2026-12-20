@@ -48,7 +48,80 @@ function showJoin() {
 function signOut() { KEY = null; store.set("nok-key", null); location.reload(); }
 
 /* ---------- list ---------- */
-async function loadTasks() { TASKS = (await api("tasks")).tasks; render(); }
+async function loadTasks() {
+  const [t, l] = await Promise.all([api("tasks"), api("lists").catch(() => ({ lists: LISTS }))]);
+  TASKS = t.tasks; LISTS = l.lists || {}; render(); renderLists();
+}
+
+/* ---------- lists (grocery and friends) ---------- */
+let LISTS = {}, openList = null;
+function renderLists() {
+  const names = Object.keys(LISTS).sort((a, b) => (a === "Grocery" ? -1 : b === "Grocery" ? 1 : (LISTS[b].updated || 0) - (LISTS[a].updated || 0)));
+  const box = $("listCards"); box.replaceChildren();
+  for (const n of names) {
+    const left = LISTS[n].items.filter(i => !i.done).length;
+    const b = document.createElement("button"); b.className = "list-card";
+    const nm = document.createElement("b"); nm.textContent = n;
+    const c = document.createElement("span"); c.textContent = left ? `${left} ${left === 1 ? "item" : "items"}` : "All got";
+    b.append(nm, c); b.onclick = () => showList(n);
+    box.append(b);
+  }
+  const add = document.createElement("button"); add.className = "list-card new"; add.textContent = "+ New list";
+  add.onclick = () => showList(null);
+  box.append(add);
+  $("listSec").hidden = false;
+  if (openList && LISTS[openList] && $("listDlg").open) drawList();
+}
+function showList(name) {
+  openList = name;
+  $("lNameWrap").hidden = !!name; $("lTitle").textContent = name || "New list";
+  $("lName").value = ""; $("lText").value = "";
+  $("lDelete").hidden = $("lClear").hidden = !name;
+  drawList();
+  $("listDlg").showModal();
+  if (!name) $("lName").focus();
+}
+function drawList() {
+  const ul = $("lItems"); ul.replaceChildren();
+  const L = openList && LISTS[openList];
+  if (!L) return;
+  const items = [...L.items].sort((a, b) => (a.done - b.done) || (a.at - b.at));
+  for (const it of items) {
+    const li = document.createElement("li"); li.className = "litem" + (it.done ? " done" : "");
+    const t = document.createElement("button"); t.className = "lcheck";
+    t.setAttribute("aria-label", (it.done ? "Uncheck " : "Check off ") + it.text);
+    const box = document.createElement("i"); const tx = document.createElement("span"); tx.textContent = it.text;
+    t.append(box, tx);
+    if (it.by && it.by !== CFG?.me?.name) { const who = document.createElement("small"); who.textContent = it.by; t.append(who); }
+    t.onclick = () => listOp({ op: "toggle", list: openList, id: it.id });
+    const x = document.createElement("button"); x.className = "lremove"; x.setAttribute("aria-label", "Remove " + it.text);
+    x.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    x.onclick = () => listOp({ op: "remove", list: openList, id: it.id });
+    li.append(t, x); ul.append(li);
+  }
+}
+async function listOp(body) {
+  try { LISTS = (await api("lists", body)).lists; renderLists(); drawList(); } catch (e) { toast(e.message); }
+}
+$("lClose").onclick = () => $("listDlg").close();
+$("lAdd").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("lText").value.trim();
+  if (!openList) {
+    const n = $("lName").value.trim();
+    if (!n) { $("lName").focus(); return; }
+    await listOp({ op: "add", list: n, text });
+    openList = Object.keys(LISTS).find(k => k.toLowerCase() === n.toLowerCase()) || n;
+    if (!LISTS[openList]) LISTS[openList] = { name: openList, items: [] };
+    $("lNameWrap").hidden = true; $("lTitle").textContent = openList; $("lDelete").hidden = $("lClear").hidden = false;
+  } else if (text) await listOp({ op: "add", list: openList, text });
+  $("lText").value = ""; drawList(); $("lText").focus();
+};
+$("lClear").onclick = () => listOp({ op: "clearDone", list: openList });
+$("lDelete").onclick = async () => {
+  if (!window.confirm(`Delete the ${openList} list?`)) return;
+  await listOp({ op: "delete", list: openList }); $("listDlg").close();
+};
 
 const dayKey = ms => new Date(ms).toDateString();
 function when(t) {
@@ -287,8 +360,13 @@ async function sortText(text) {
   try {
     const d = await api("sort", { text, tz: TZ });
     TASKS = d.tasks; render();
-    const n = d.added.length;
-    toast(n ? `Added ${n} ${n === 1 ? "to-do" : "to-dos"}` : "Didn't find a to-do in that.", n ? d.added.map(t => t.id) : null);
+    const n = d.added.length, la = d.listAdds || [];
+    if (d.lists) { LISTS = d.lists; renderLists(); }
+    const parts = [];
+    if (n) parts.push(`${n} ${n === 1 ? "to-do" : "to-dos"}`);
+    const byList = {}; for (const a of la) byList[a.list] = (byList[a.list] || 0) + 1;
+    for (const [l, c] of Object.entries(byList)) parts.push(`${c} to ${l}`);
+    toast(parts.length ? "Added " + parts.join(", ") : "Didn't find a to-do in that.", n ? d.added.map(t => t.id) : null);
     showHeard("");
     if (n && d.added.some(t => t.at)) pushNag(true);
   } catch (e) { toast(e.message); }
@@ -407,6 +485,7 @@ $("openSettings").onclick = () => {
   $("textGroup").hidden = !CFG.textsReady;
   $("sPhone").value = me.phone || ""; $("sTexts").checked = me.texts;
   $("sEarly").value = String(me.early ?? 15);
+  $("sHouse").value = me.house || "";
   $("sMornOn").checked = !!me.morning; $("sMorning").value = me.morning || "07:30";
   for (const r of document.querySelectorAll('input[name="tone"]')) r.checked = r.value === me.tone;
   for (const r of document.querySelectorAll('input[name="theme"]')) r.checked = r.value === (document.documentElement.dataset.theme || "olive");
@@ -426,9 +505,9 @@ $("setForm").addEventListener("submit", async e => {
   if (e.submitter?.value !== "save") return;
   e.preventDefault();
   const tone = document.querySelector('input[name="tone"]:checked')?.value;
-  const body = { name: $("sName").value, early: +$("sEarly").value, morning: $("sMornOn").checked ? $("sMorning").value : null, tone };
+  const body = { name: $("sName").value, house: $("sHouse").value, early: +$("sEarly").value, morning: $("sMornOn").checked ? $("sMorning").value : null, tone };
   if (CFG.textsReady) { body.phone = $("sPhone").value; body.texts = $("sTexts").checked; }
-  try { const d = await api("me", body); CFG.me = d.me; $("setDlg").close(); toast("Saved"); }
+  try { const d = await api("me", body); CFG.me = d.me; $("setDlg").close(); toast("Saved"); loadTasks().catch(() => {}); }
   catch (err) { $("sErr").textContent = err.message; }
 });
 

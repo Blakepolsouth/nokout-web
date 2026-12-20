@@ -2,6 +2,7 @@
 import { earlyOk, nextRepeat, gradeOk, json, newId, sameSecret, person, savePerson, publicPerson, tzOf, getTasks, saveTasks, sortSpeech, makeTask,
   vapidKeys, pushTo, textTo, textsReady, cleanPhone, store } from "../lib/core.mjs";
 import { validTz } from "../lib/when.mjs";
+import { pullLists, addToLists, getLists, saveLists, listName, cleanHouse } from "../lib/lists.mjs";
 
 export const config = { path: "/api/*" };
 
@@ -19,6 +20,7 @@ export default async (req) => {
       case "me": return req.method === "POST" ? setMe(p, body) : getMe(p);
       case "tasks": return req.method === "POST" ? editTasks(p, body) : json({ tasks: await getTasks(p.id) });
       case "sort": return sort(p, body);
+      case "lists": return req.method === "POST" ? editLists(p, body) : json({ lists: await getLists(p) });
       case "test": return test(p);
       case "transcribe": return transcribe(req);
     }
@@ -49,6 +51,22 @@ async function setMe(p, b) {
   if (typeof b.name === "string") p.name = b.name.trim().slice(0, 40) || p.name;
   if (b.tz && validTz(b.tz)) p.tz = b.tz;
   if (b.tone && ["friendly", "coach", "plain"].includes(b.tone)) p.tone = b.tone;
+  if ("house" in b) {
+    const h = cleanHouse(b.house);
+    if (h !== (p.house || "")) {
+      // joining a household: bring my own lists along so nothing is lost
+      const mine = await getLists(p), oldHouse = p.house;
+      p.house = h || null;
+      if (!oldHouse && Object.keys(mine).length) {
+        const theirs = await getLists(p);
+        for (const [n, L] of Object.entries(mine)) {
+          const T = theirs[n] || (theirs[n] = { name: n, items: [], created: L.created });
+          for (const it of L.items) if (!T.items.some(x => !x.done && x.text.toLowerCase() === it.text.toLowerCase())) T.items.push(it);
+        }
+        await saveLists(p, theirs);
+      }
+    }
+  }
   if ("early" in b) p.early = [0, 5, 10, 15, 30, 60].includes(+b.early) ? +b.early : 15;
   if ("morning" in b) p.morning = b.morning && /^\d{2}:\d{2}$/.test(b.morning) ? b.morning : null;
   if ("phone" in b) {
@@ -71,12 +89,37 @@ async function sort(p, { text, tz }) {
   if (!text) return json({ error: "I didn't catch anything. Try again." }, 400);
   if (tz && validTz(tz) && tz !== p.tz) { p.tz = tz; await savePerson(p); }
   const zone = tzOf(p), now = Date.now();
-  const { by, items } = await sortSpeech(text, now, zone);
-  const added = items.map(i => makeTask(i, zone, now));
+  // anything for a shared list ("add milk to the grocery list") comes out first
+  const { rest, adds } = pullLists(text);
+  const L = await addToLists(p, adds);
+  let by = "basic", added = [];
   const list = await getTasks(p.id);
-  list.push(...added);
-  await saveTasks(p.id, list);
-  return json({ by, added, tasks: list });
+  if (rest) {
+    const r = await sortSpeech(rest, now, zone);
+    by = r.by; added = r.items.map(i => makeTask(i, zone, now));
+    list.push(...added);
+    await saveTasks(p.id, list);
+  }
+  return json({ by, added, tasks: list, listAdds: L.added, lists: L.lists });
+}
+
+async function editLists(p, b) {
+  const lists = await getLists(p);
+  const name = b.list && (lists[b.list] ? b.list : listName(b.list));
+  const L = name && lists[name];
+  switch (b.op) {
+    case "add": {
+      const r = await addToLists(p, [{ list: listName(b.list), items: [String(b.text || "").trim().slice(0, 80)].filter(Boolean) }]);
+      return json({ lists: r.lists });
+    }
+    case "toggle": { const it = L && L.items.find(i => i.id === b.id); if (it) { it.done = !it.done; it.doneBy = it.done ? p.name : null; } break; }
+    case "remove": if (L) L.items = L.items.filter(i => i.id !== b.id); break;
+    case "clearDone": if (L) L.items = L.items.filter(i => !i.done); break;
+    case "delete": if (L) delete lists[name]; break;
+    default: return json({ error: "Unknown change." }, 400);
+  }
+  await saveLists(p, lists);
+  return json({ lists });
 }
 
 async function editTasks(p, b) {

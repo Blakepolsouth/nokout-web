@@ -74,6 +74,10 @@
     <button class="btn solid" id="nagOn">Turn on notifications</button>
   </div>
 
+  <section class="sec lists-sec" id="listSec" hidden>
+    <h2>Lists</h2>
+    <div class="list-cards" id="listCards"></div>
+  </section>
   <div id="lists"></div>
   <p class="empty" id="empty" hidden>Nothing here yet. Tap the button and start talking.</p>
 </main>
@@ -199,6 +203,30 @@
   </div>
 </dialog>
 
+<!-- One list -->
+<dialog id="listDlg" class="sheet">
+  <div class="form">
+    <div class="list-head">
+      <h2 id="lTitle">Grocery</h2>
+      <button class="icon-btn" type="button" id="lClose" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <label id="lNameWrap" hidden>List name <input id="lName" maxlength="30" placeholder="Grocery, Target, Home Depot…"></label>
+    <ul class="litems" id="lItems"></ul>
+    <form class="ladd" id="lAdd">
+      <label class="sr" for="lText">Add an item</label>
+      <input id="lText" maxlength="80" placeholder="Add an item">
+      <button class="btn solid" type="submit">Add</button>
+    </form>
+    <p class="note small">Or just say it: "add milk and eggs to the grocery list".</p>
+    <div class="row-btns">
+      <button class="btn danger" type="button" id="lDelete">Delete list</button>
+      <button class="btn" type="button" id="lClear">Clear checked</button>
+    </div>
+  </div>
+</dialog>
+
 <!-- Settings -->
 <dialog id="setDlg" class="sheet">
   <form method="dialog" class="form" id="setForm">
@@ -233,6 +261,14 @@
       <h3>Text messages</h3>
       <label>Mobile number <input id="sPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(229) 555-0123"></label>
       <label class="check"><input type="checkbox" id="sTexts"> Text me for A and B to-dos (heads-up and reminder)</label>
+    </div>
+
+    <div class="group">
+      <h3>Shared lists</h3>
+      <label>Household name
+        <input id="sHouse" maxlength="30" autocapitalize="none" placeholder="Leave blank to keep lists to yourself">
+      </label>
+      <p class="note small">People who type the same household name share grocery and other lists. To-dos always stay private.</p>
     </div>
 
     <div class="group">

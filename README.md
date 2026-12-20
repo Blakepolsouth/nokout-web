@@ -37,3 +37,8 @@ Tap the letter on a to-do to change it. A's sort to the top of Today and Anytime
 - **A and B:** a heads-up before they're due (15 min by default, set in Settings), then the reminder. Texts for both if texts are on.
 - **A:** the reminder stays on screen until you deal with it (Android and computers; iPhone shows it like any notification).
 - **C:** just the reminder at its time, no heads-up, no text.
+
+## Lists (grocery and others)
+Say "add milk and eggs to the grocery list", "grocery list: coffee, bread", or "we need chips on the grocery list".
+Items go on that list (one list per name; "groceries"/"shopping" all mean Grocery). Lists show under the Talk button.
+Lists are private, unless two people type the same **household name** in Settings: then they share every list.
