@@ -61,8 +61,9 @@ function when(t) {
   else if (dayKey(t.at) === dayKey(tom)) day = "Tmrw";
   else if (t.at - now < 6 * 864e5 && t.at > now) day = d.toLocaleDateString([], { weekday: "short" });
   else day = d.toLocaleDateString([], { month: "short", day: "numeric" });
-  return `${day ? day + " " : ""}${time}${t.repeat ? " ↻" : ""}`;
+  return `${day ? day + " " : ""}${time}${t.repeat ? " ↻" : ""}${t.early ? " · ⏳ " + earlyWord(t.early) : ""}`;
 }
+const earlyWord = m => m >= 1440 ? "1 day" : m >= 60 ? `${+(m / 60).toFixed(1)} hr` : `${m} min`;
 const repeatWord = r => ({ daily: "every day", weekdays: "weekdays", weekly: "every week" }[r] || "");
 
 const gradeOf = t => t.grade || "B";
@@ -335,6 +336,9 @@ function openEdit(t) {
   if (t.at) { const d = new Date(t.at); $("eDate").value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; $("eTime").value = `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
   else { $("eDate").value = ""; $("eTime").value = ""; }
   $("eRepeat").value = t.repeat || "";
+  const eSel = $("eEarly"), ev = t.early == null ? "" : String(t.early);
+  if (ev && ![...eSel.options].some(o => o.value === ev)) eSel.add(new Option(earlyWord(t.early) + " before", ev));
+  eSel.value = ev;
   for (const r of document.querySelectorAll('input[name="eGrade"]')) r.checked = r.value === gradeOf(t);
   $("editDlg").showModal();
 }
@@ -356,7 +360,7 @@ $("editDlg").addEventListener("close", async () => {
     at = base.getTime();
   }
   try {
-    TASKS = (await api("tasks", { op: "edit", id: editing.id, title: $("eTitle").value, at, repeat: $("eRepeat").value || null,
+    TASKS = (await api("tasks", { op: "edit", id: editing.id, title: $("eTitle").value, at, repeat: $("eRepeat").value || null, early: $("eEarly").value === "" ? null : +$("eEarly").value,
       grade: document.querySelector('input[name="eGrade"]:checked')?.value || "B" })).tasks;
     render();
     if (at) pushNag(true);

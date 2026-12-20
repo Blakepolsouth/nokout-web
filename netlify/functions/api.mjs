@@ -1,5 +1,5 @@
 // Everything the app talks to lives here: /api/join, /api/me, /api/tasks, /api/sort, /api/test, /api/act, /api/transcribe
-import { nextRepeat, gradeOk, json, newId, sameSecret, person, savePerson, publicPerson, tzOf, getTasks, saveTasks, sortSpeech, makeTask,
+import { earlyOk, nextRepeat, gradeOk, json, newId, sameSecret, person, savePerson, publicPerson, tzOf, getTasks, saveTasks, sortSpeech, makeTask,
   vapidKeys, pushTo, textTo, textsReady, cleanPhone, store } from "../lib/core.mjs";
 import { validTz } from "../lib/when.mjs";
 
@@ -87,7 +87,7 @@ async function editTasks(p, b) {
     case "add": {
       const title = String(b.title || "").trim().slice(0, 200);
       if (!title) return json({ error: "Give it a name." }, 400);
-      list.push({ id: newId(6), title, at: num(b.at), repeat: rep(b.repeat), grade: gradeOk(b.grade), done: false, created: now, sent: null, warned: null });
+      list.push({ id: newId(6), title, at: num(b.at), repeat: rep(b.repeat), grade: gradeOk(b.grade), early: earlyOk(b.early), done: false, created: now, sent: null, warned: null });
       break;
     }
     case "edit": {
@@ -95,6 +95,7 @@ async function editTasks(p, b) {
       if (typeof b.title === "string" && b.title.trim()) t.title = b.title.trim().slice(0, 200);
       if ("at" in b) { const at = num(b.at); if (at !== t.at) { t.at = at; t.sent = null; t.warned = null; } }
       if ("grade" in b) t.grade = gradeOk(b.grade);
+      if ("early" in b) { t.early = earlyOk(b.early); t.warned = null; }
       if ("repeat" in b) t.repeat = rep(b.repeat);
       if ("done" in b) {
         if (b.done && t.repeat && t.at) {

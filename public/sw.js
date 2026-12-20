@@ -1,5 +1,5 @@
 // Nokout service worker: works offline for the app shell, shows reminders, handles Done / Snooze buttons.
-const SHELL = "nokout-v12";
+const SHELL = "nokout-v13";
 const FILES = ["/", "/app.css", "/app.js", "/manifest.webmanifest", "/icon-192.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== SHELL).map(x => caches.delete(x)))).then(() => self.clients.claim())));

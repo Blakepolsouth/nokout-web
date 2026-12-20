@@ -45,7 +45,14 @@ export function splitItems(text) {
     });
     if (cur) out.push(cur);
   }
-  return out.map(s => s.trim()).filter(s => s.length > 1);
+  // "…, remind me 15 minutes before" belongs to the to-do just before it
+  const HEADS = /^(?:and\s+)?(?:remind\s+me\s+|give\s+me\s+a\s+heads[- ]?up\s+|warn\s+me\s+|ping\s+me\s+|heads[- ]?up\s+)?(?:the\s+day\s+before|(?:half\s+an?|[\w.-]+)\s*(?:min(?:ute)?s?|hours?|hrs?)\s+(?:before|ahead|early|beforehand|prior))\b/i;
+  const merged = [];
+  for (const s of out.map(x => x.trim()).filter(x => x.length > 1)) {
+    if (merged.length && HEADS.test(s)) merged[merged.length - 1] += " " + s;
+    else merged.push(s);
+  }
+  return merged;
 }
 
 function cleanFront(s) {
@@ -71,6 +78,15 @@ export function readOne(raw, now, tz) {
     let n = (want - today.wd + 7) % 7; day = addDays(today, n); day.__weekly = true;
   }
   else if ((m = take(/\b(?:every\s+week|weekly)\b/i))) repeat = "weekly";
+
+  // heads-up asked for: "remind me 15 minutes before", "an hour before", "the day before", "30 min ahead of time"
+  let early = null;
+  if ((m = take(/\b(?:and\s+)?(?:remind\s+me\s+|give\s+me\s+a\s+heads[- ]?up\s+|warn\s+me\s+|ping\s+me\s+|heads[- ]?up\s+)?(?:the\s+)?day\s+before\b/i))) early = 1440;
+  else if ((m = take(/\b(?:and\s+)?(?:remind\s+me\s+|give\s+me\s+a\s+heads[- ]?up\s+|warn\s+me\s+|ping\s+me\s+|heads[- ]?up\s+)?(half\s+an?|\d+(?:\.\d+)?|an?|one|two|three|four|five|ten|fifteen|twenty|thirty|forty-five|forty)\s*(min(?:ute)?s?|hours?|hrs?)\s+(?:before|ahead(?:\s+of\s+time)?|early|beforehand|prior)\b/i))) {
+    const n = /half/i.test(m[1]) ? 0.5 : num(m[1].toLowerCase());
+    early = Math.round(/^h/i.test(m[2]) || /half/i.test(m[1]) ? n * 60 : n);
+    if (/half/i.test(m[1]) && /^min/i.test(m[2])) early = 30;
+  }
 
   // relative: in 20 minutes / in an hour / in half an hour / in 2 days
   if ((m = take(/\bin\s+(?:about\s+)?half\s+an?\s+hour\b/i))) rel = 30 * 60e3;
@@ -163,7 +179,7 @@ export function readOne(raw, now, tz) {
     .trim();
   if (!title) title = raw.trim();
   title = title.charAt(0).toUpperCase() + title.slice(1);
-  return { title, local, repeat, grade: gradeOf(raw, local, now, tz) };
+  return { title, local, repeat, grade: gradeOf(raw, local, now, tz), early };
 }
 
 /* A = must, B = should, C = could. Guessed from the words used; anything unclear is B. */

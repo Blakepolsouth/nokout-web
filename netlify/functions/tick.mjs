@@ -10,18 +10,20 @@ const gradeOf = t => t.grade || "B";
 export async function runTick(now = Date.now()) {
   const out = { early: 0, reminders: 0, texts: 0, mornings: 0 };
   for (const p of await people()) {
-    const tz = tzOf(p), early = (p.early ?? 15) * 60e3;
+    const tz = tzOf(p), defEarly = (p.early ?? 15) * 60e3;
     let list = await getTasks(p.id), changed = false;
 
     for (const t of list) {
       if (t.done || !t.at) continue;
       const g = gradeOf(t);
 
-      // 1. early warning: A and B only, a set number of minutes before
-      if (early && g !== "C" && t.warned !== t.at && t.sent !== t.at && t.at > now && t.at - now <= early) {
+      // 1. early warning: the to-do's own heads-up if one was asked for, else the default for A and B
+      const early = t.early != null ? t.early * 60e3 : g !== "C" ? defEarly : 0;
+      if (early && t.warned !== t.at && t.sent !== t.at && t.at > now && t.at - now <= early) {
         if (t.at - now > 2 * 60e3) {   // skip if it's due in a couple of minutes anyway
           const mins = Math.round((t.at - now) / 60e3);
-          await pushTo(p, { title: `⏳ ${g} · ${t.title}`, body: `In ${mins} min (${fmtTime(t.at, tz)})`, tag: "w-" + t.id, task: t.id, u: p.id, k: p.actKey,
+          const outTxt = mins >= 1440 ? "Tomorrow" : mins >= 90 ? `In ${Math.round(mins / 60)} hr` : `In ${mins} min`;
+          await pushTo(p, { title: `⏳ ${g} · ${t.title}`, body: `${outTxt} (${fmtTime(t.at, tz)})`, tag: "w-" + t.id, task: t.id, u: p.id, k: p.actKey,
             alert: { kind: "warn", id: t.id, title: t.title, grade: g, at: t.at, mins } });
           if (await textTo(p, `Nokout ${g}: ${t.title} in ${mins} min (${fmtTime(t.at, tz)})`)) out.texts++;
           out.early++;
