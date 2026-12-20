@@ -66,6 +66,7 @@ function when(t) {
 const repeatWord = r => ({ daily: "every day", weekdays: "weekdays", weekly: "every week" }[r] || "");
 
 const gradeOf = t => t.grade || "B";
+let showHandled = false;
 const rank = t => "ABC".indexOf(gradeOf(t));
 const NEXT = { A: "B", B: "C", C: "A" };
 
@@ -76,7 +77,7 @@ function render() {
     ["Today", open.filter(t => t.at && t.at <= endToday).sort((a, b) => rank(a) - rank(b) || a.at - b.at)],
     ["Coming up", open.filter(t => t.at && t.at > endToday).sort((a, b) => a.at - b.at)],
     ["Anytime", open.filter(t => !t.at).sort((a, b) => rank(a) - rank(b) || a.created - b.created)],
-    ["Done", TASKS.filter(t => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0))],
+    ["Handled", TASKS.filter(t => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0))],
   ];
   const box = $("lists"); box.replaceChildren();
   for (const [name, list] of groups) {
@@ -87,10 +88,21 @@ function render() {
     const ul = document.createElement("ul"); ul.className = "items";
     for (const t of list) ul.append(row(t, now));
     sec.append(h, ul);
-    if (name === "Done") {
-      const c = document.createElement("button"); c.className = "link clear-done"; c.textContent = "Clear done";
-      c.onclick = async () => { TASKS = (await api("tasks", { op: "clearDone" })).tasks; render(); };
-      sec.append(c);
+    if (name === "Handled") {
+      // tucked away: a small link shows them when you want them
+      sec.classList.add("handled-sec");
+      const open = showHandled;
+      h.replaceChildren();
+      const tog = document.createElement("button"); tog.className = "link handled-tog";
+      tog.textContent = open ? `Hide handled (${list.length})` : `Handled (${list.length})`;
+      tog.onclick = () => { showHandled = !showHandled; render(); };
+      h.append(tog);
+      ul.hidden = !open;
+      if (open) {
+        const c = document.createElement("button"); c.className = "link clear-done"; c.textContent = "Clear handled";
+        c.onclick = async () => { TASKS = (await api("tasks", { op: "clearDone" })).tasks; render(); };
+        sec.append(c);
+      }
     }
     box.append(sec);
   }
@@ -99,10 +111,10 @@ function render() {
 
 function row(t, now) {
   const li = document.createElement("li"); li.className = "item" + (t.done ? " done" : "");
-  const tick = document.createElement("button"); tick.className = "tick";
-  tick.setAttribute("aria-label", (t.done ? "Mark not done: " : "Mark done: ") + t.title);
-  tick.append(document.createElement("i"));
-  tick.onclick = () => setDone(t, !t.done);
+  const tick = document.createElement("button"); tick.className = "handled";
+  tick.textContent = t.done ? "Undo" : "Handled";
+  tick.setAttribute("aria-label", (t.done ? "Undo: " : "Handled: ") + t.title);
+  tick.onclick = () => (t.done ? setDone(t, false) : handle(t, li));
   const g = gradeOf(t);
   const chip = document.createElement("button"); chip.className = "grade g" + g; chip.textContent = g;
   chip.setAttribute("aria-label", `Grade ${g}. Tap to change to ${NEXT[g]}`);
@@ -113,8 +125,24 @@ function row(t, now) {
   const w = when(t);
   if (w) { const s = document.createElement("small"); s.textContent = w; if (!t.done && t.at && t.at < now) s.className = "late"; body.append(s); }
   body.onclick = () => openEdit(t);
-  li.append(tick, body, chip);
+  li.append(body, chip, tick);
   return li;
+}
+
+/* "Handled": stamp it, slide it away, offer undo */
+async function handle(t, li) {
+  const prevAt = t.at;
+  li.classList.add("stamped");
+  if (navigator.vibrate) try { navigator.vibrate(40); } catch {}
+  await new Promise(r => setTimeout(r, matchMedia("(prefers-reduced-motion: reduce)").matches ? 150 : 650));
+  try {
+    TASKS = (await api("tasks", { op: "edit", id: t.id, done: true })).tasks; render();
+    const back = TASKS.find(x => x.id === t.id);
+    const rolled = back && !back.done && t.repeat;
+    toastUndo(rolled ? `Handled. Next one ${when(back)}` : "Handled", async () => {
+      TASKS = (await api("tasks", { op: "edit", id: t.id, done: false, ...(rolled ? { at: prevAt } : {}) })).tasks; render();
+    });
+  } catch (e) { li.classList.remove("stamped"); toast(e.message); }
 }
 
 async function setGrade(t, grade) {
@@ -271,6 +299,10 @@ $("typeBox").onsubmit = async e => {
 };
 
 /* ---------- toast with undo ---------- */
+function toastUndo(text, undo) {
+  toast(text, []);
+  $("toastUndo").onclick = async () => { $("toast").hidden = true; try { await undo(); } catch (e) { toast(e.message); } };
+}
 let toastTimer = null;
 function toast(text, undoIds) {
   $("toastText").textContent = text; $("toast").hidden = false;

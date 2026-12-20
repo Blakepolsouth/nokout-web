@@ -1,5 +1,5 @@
 // Everything the app talks to lives here: /api/join, /api/me, /api/tasks, /api/sort, /api/test, /api/act, /api/transcribe
-import { gradeOk, json, newId, sameSecret, person, savePerson, publicPerson, tzOf, getTasks, saveTasks, sortSpeech, makeTask,
+import { nextRepeat, gradeOk, json, newId, sameSecret, person, savePerson, publicPerson, tzOf, getTasks, saveTasks, sortSpeech, makeTask,
   vapidKeys, pushTo, textTo, textsReady, cleanPhone, store } from "../lib/core.mjs";
 import { validTz } from "../lib/when.mjs";
 
@@ -96,7 +96,13 @@ async function editTasks(p, b) {
       if ("at" in b) { const at = num(b.at); if (at !== t.at) { t.at = at; t.sent = null; t.warned = null; } }
       if ("grade" in b) t.grade = gradeOk(b.grade);
       if ("repeat" in b) t.repeat = rep(b.repeat);
-      if ("done" in b) { t.done = !!b.done; t.doneAt = t.done ? now : null; }
+      if ("done" in b) {
+        if (b.done && t.repeat && t.at) {
+          // a routine: handled for this time, so roll it to the next one instead of putting it away
+          let n = nextRepeat(t, tzOf(p)); while (n && n <= now) n = nextRepeat({ ...t, at: n }, tzOf(p));
+          t.lastDone = now; t.at = n; t.sent = null; t.warned = null; t.done = false;
+        } else { t.done = !!b.done; t.doneAt = t.done ? now : null; }
+      }
       break;
     }
     case "delete": list = list.filter(t => t.id !== b.id && !(b.ids || []).includes(t.id)); break;
@@ -125,7 +131,11 @@ async function act({ u, k, id, a }) {
   if (!p || !sameSecret(p.actKey, k)) return json({ error: "bad" }, 403);
   const list = await getTasks(p.id), t = list.find(x => x.id === id);
   if (!t) return json({ ok: true });
-  if (a === "done") { t.done = true; t.doneAt = Date.now(); }
+  if (a === "done") {
+    const now = Date.now();
+    if (t.repeat && t.at) { let n = nextRepeat(t, tzOf(p)); while (n && n <= now) n = nextRepeat({ ...t, at: n }, tzOf(p)); t.lastDone = now; t.at = n; t.sent = null; t.warned = null; }
+    else { t.done = true; t.doneAt = now; }
+  }
   else if (a === "snooze") { t.at = Date.now() + 10 * 60e3; t.sent = null; t.warned = t.at; t.done = false; }
   await saveTasks(p.id, list);
   return json({ ok: true });

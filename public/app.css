@@ -237,3 +237,33 @@ label.check, .seg label { font-family: var(--body); font-size: 15px; letter-spac
 .alert-btns .btn { min-height: 56px; font-size: 22px; }
 .alert-btns .btn[hidden] + .btn, .alert.warn .alert-btns { grid-template-columns: 1fr; }
 .alert-btns .btn { white-space: nowrap; padding: 9px 10px; }
+
+/* Handled button and stamp */
+.handled {
+  flex: none; margin-left: 10px; min-width: 76px; height: 40px; padding: 0 10px; border-radius: 9px; cursor: pointer;
+  border: 1px solid var(--brass); background: transparent; color: var(--brass);
+  font: 400 17px/1 var(--label); letter-spacing: .07em; text-transform: uppercase;
+}
+.handled:active { background: var(--brass); color: var(--ground); }
+.item.done .handled { border-color: var(--line); color: var(--muted); }
+.body { padding-left: 2px; }
+.item { position: relative; overflow: hidden; }
+.item.stamped::after {
+  content: "Handled"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-6deg) scale(1);
+  font: 400 30px/1 var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--brass);
+  border: 2px solid var(--brass); border-radius: 6px; padding: 4px 12px; background: var(--ground);
+  animation: stamp .25s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.item.stamped > * { opacity: .25; transition: opacity .2s; }
+.item.stamped { animation: away .3s ease-in .4s forwards; }
+@keyframes stamp { from { transform: translate(-50%, -50%) rotate(-6deg) scale(1.8); opacity: 0; } }
+@keyframes away { to { opacity: 0; transform: translateX(30px); } }
+@media (prefers-reduced-motion: reduce) { .item.stamped::after, .item.stamped { animation: none; } }
+.handled-sec h2 { padding-bottom: 0; }
+.handled-tog { font: 400 16px/1 var(--label); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 8px 2px; }
+.handled-sec .items:not([hidden]) { margin-top: 8px; }
+/* time goes under the title so the title gets the full width */
+.body { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.body b { flex: none; width: 100%; }
+.body small { text-align: left; font-size: 16px; }
+.handled { min-width: 70px; }
