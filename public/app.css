@@ -159,3 +159,40 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
 .item.done .grade { opacity: .45; }
 .grade-pick { display: grid; gap: 6px; }
 .grade-pick .lbl { font: 400 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--brass); }
+
+/* ---- D/E look: stencil logo, Bird Dog's Bebas for the small details, dog-tag grades ---- */
+:root { --stencil: "Saira Stencil One", "Bebas Neue", sans-serif; --label: "Bebas Neue", "Oswald", "Arial Narrow", sans-serif; }
+:root[data-theme="khaki"] {
+  --ground: #E4DBC2; --panel: #EDE5CF; --well: #D8CEB2; --line: #C9BE9F;
+  --text: #262B1E; --muted: #57533F; --dim: #6A654F; --brass: #4B5A2E; --late: #A3402A;
+  color-scheme: light;
+}
+:root[data-theme="khaki"] input[type="date"], :root[data-theme="khaki"] input[type="time"] { color-scheme: light; }
+:root[data-theme="khaki"] .talk-btn { background: var(--brass); color: var(--panel); border-color: var(--brass); }
+:root[data-theme="khaki"] .listening .talk-btn { background: var(--text); color: var(--ground); }
+:root[data-theme="khaki"] .toast { background: var(--text); color: var(--ground); }
+:root[data-theme="khaki"] .toast .link { color: var(--ground); }
+
+.mark { font-family: var(--stencil); letter-spacing: .06em; text-transform: uppercase; }
+.mark.small { font-size: 30px; }
+:root[data-theme="khaki"] .mark { color: var(--brass); }
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.orders { font: 400 15px/1 var(--label); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.talk-word { font-family: var(--stencil); font-size: 26px; letter-spacing: .1em; text-transform: uppercase; }
+
+/* small labels and times: Bebas, a touch bigger, easier to read than the thin mono */
+label, .grade-pick .lbl, dialog h3, .sec h2 { font-family: var(--label); font-size: 16px; letter-spacing: .08em; }
+.sec h2 { font-size: 17px; }
+.body small { font: 400 17px/1.1 var(--label); letter-spacing: .05em; }
+.btn { font-family: var(--label); font-size: 18px; letter-spacing: .07em; padding: 9px 18px; }
+label.check, .seg label { font-family: var(--body); font-size: 15px; letter-spacing: 0; }
+
+/* dog-tag grades */
+.grade {
+  width: 30px; height: 36px; border-radius: 7px 7px 11px 11px; margin: 0 -2px 0 8px;
+  flex-direction: column; display: flex; align-items: center; justify-content: center; gap: 3px;
+  font: 400 19px/1 var(--label); letter-spacing: 0;
+}
+.grade::before { content: ""; width: 5px; height: 5px; border-radius: 50%; border: 1px solid currentColor; }
+.grade.gA::before { background: var(--ground); border-color: var(--ground); }
+.body small { white-space: nowrap; max-width: none; }

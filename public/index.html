@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400..600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400..600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
@@ -35,7 +35,7 @@
 <!-- Main -->
 <main id="appView" hidden>
   <header class="top">
-    <h1 class="mark small">Nokout</h1>
+    <div class="brand"><h1 class="mark small">Nokout</h1><span class="orders">Daily orders</span></div>
     <button class="icon-btn" id="openSettings" aria-label="Settings">
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.7a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
     </button>
@@ -151,6 +151,14 @@
     </div>
 
     <div class="group">
+      <h3>Look</h3>
+      <div class="seg" role="radiogroup" aria-label="Look">
+        <label><input type="radio" name="theme" value="olive"> Olive (dark)</label>
+        <label><input type="radio" name="theme" value="khaki"> Khaki (light)</label>
+      </div>
+    </div>
+
+    <div class="group">
       <h3>Reminder voice</h3>
       <div class="seg" role="radiogroup" aria-label="Reminder voice">
         <label><input type="radio" name="tone" value="friendly"> Friendly</label>
@@ -168,6 +176,7 @@
   </form>
 </dialog>
 
+<script>try{var t=localStorage.getItem("nok-theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 <script src="/app.js" defer></script>
 </body>
 </html>

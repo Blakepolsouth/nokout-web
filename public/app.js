@@ -359,6 +359,7 @@ $("openSettings").onclick = () => {
   $("sEarly").value = String(me.early ?? 15);
   $("sMornOn").checked = !!me.morning; $("sMorning").value = me.morning || "07:30";
   for (const r of document.querySelectorAll('input[name="tone"]')) r.checked = r.value === me.tone;
+  for (const r of document.querySelectorAll('input[name="theme"]')) r.checked = r.value === (document.documentElement.dataset.theme || "olive");
   $("sErr").textContent = "";
   $("aboutLine").textContent = CFG.ai ? "Sorting: smart (AI)." : "Sorting: built-in.";
   updatePushState();
@@ -380,6 +381,15 @@ $("setForm").addEventListener("submit", async e => {
   try { const d = await api("me", body); CFG.me = d.me; $("setDlg").close(); toast("Saved"); }
   catch (err) { $("sErr").textContent = err.message; }
 });
+
+/* Look: olive (dark) or khaki (light), kept on this phone */
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  store.set("nok-theme", t);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "khaki" ? "#E4DBC2" : "#1F241C");
+}
+for (const r of document.querySelectorAll('input[name="theme"]')) r.addEventListener("change", () => setTheme(r.value));
+if (document.documentElement.dataset.theme) setTheme(document.documentElement.dataset.theme);
 
 /* refresh when coming back to the app, or when a notification button was used */
 document.addEventListener("visibilitychange", () => { if (!document.hidden && KEY && CFG) loadTasks().catch(() => {}); });
