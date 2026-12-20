@@ -65,13 +65,17 @@ function when(t) {
 }
 const repeatWord = r => ({ daily: "every day", weekdays: "weekdays", weekly: "every week" }[r] || "");
 
+const gradeOf = t => t.grade || "B";
+const rank = t => "ABC".indexOf(gradeOf(t));
+const NEXT = { A: "B", B: "C", C: "A" };
+
 function render() {
   const now = Date.now(), endToday = new Date(); endToday.setHours(23, 59, 59, 999);
   const open = TASKS.filter(t => !t.done);
   const groups = [
-    ["Today", open.filter(t => t.at && t.at <= endToday).sort((a, b) => a.at - b.at)],
+    ["Today", open.filter(t => t.at && t.at <= endToday).sort((a, b) => rank(a) - rank(b) || a.at - b.at)],
     ["Coming up", open.filter(t => t.at && t.at > endToday).sort((a, b) => a.at - b.at)],
-    ["Anytime", open.filter(t => !t.at).sort((a, b) => a.created - b.created)],
+    ["Anytime", open.filter(t => !t.at).sort((a, b) => rank(a) - rank(b) || a.created - b.created)],
     ["Done", TASKS.filter(t => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0))],
   ];
   const box = $("lists"); box.replaceChildren();
@@ -99,14 +103,24 @@ function row(t, now) {
   tick.setAttribute("aria-label", (t.done ? "Mark not done: " : "Mark done: ") + t.title);
   tick.append(document.createElement("i"));
   tick.onclick = () => setDone(t, !t.done);
+  const g = gradeOf(t);
+  const chip = document.createElement("button"); chip.className = "grade g" + g; chip.textContent = g;
+  chip.setAttribute("aria-label", `Grade ${g}. Tap to change to ${NEXT[g]}`);
+  chip.onclick = () => setGrade(t, NEXT[g]);
   const body = document.createElement("button"); body.className = "body";
   const b = document.createElement("b"); b.textContent = t.title;
   body.append(b);
   const w = when(t);
   if (w) { const s = document.createElement("small"); s.textContent = w; if (!t.done && t.at && t.at < now) s.className = "late"; body.append(s); }
   body.onclick = () => openEdit(t);
-  li.append(tick, body);
+  li.append(tick, body, chip);
   return li;
+}
+
+async function setGrade(t, grade) {
+  t.grade = grade; render();
+  try { TASKS = (await api("tasks", { op: "edit", id: t.id, grade })).tasks; render(); }
+  catch (e) { toast(e.message); }
 }
 
 async function setDone(t, done) {
@@ -275,6 +289,7 @@ function openEdit(t) {
   if (t.at) { const d = new Date(t.at); $("eDate").value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; $("eTime").value = `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
   else { $("eDate").value = ""; $("eTime").value = ""; }
   $("eRepeat").value = t.repeat || "";
+  for (const r of document.querySelectorAll('input[name="eGrade"]')) r.checked = r.value === gradeOf(t);
   $("editDlg").showModal();
 }
 $("eNoTime").onclick = () => { $("eDate").value = ""; $("eTime").value = ""; $("eRepeat").value = ""; };
@@ -295,7 +310,8 @@ $("editDlg").addEventListener("close", async () => {
     at = base.getTime();
   }
   try {
-    TASKS = (await api("tasks", { op: "edit", id: editing.id, title: $("eTitle").value, at, repeat: $("eRepeat").value || null })).tasks;
+    TASKS = (await api("tasks", { op: "edit", id: editing.id, title: $("eTitle").value, at, repeat: $("eRepeat").value || null,
+      grade: document.querySelector('input[name="eGrade"]:checked')?.value || "B" })).tasks;
     render();
     if (at) pushNag(true);
   } catch (e) { toast(e.message); }
@@ -340,6 +356,7 @@ $("openSettings").onclick = () => {
   $("sName").value = me.name;
   $("textGroup").hidden = !CFG.textsReady;
   $("sPhone").value = me.phone || ""; $("sTexts").checked = me.texts;
+  $("sEarly").value = String(me.early ?? 15);
   $("sMornOn").checked = !!me.morning; $("sMorning").value = me.morning || "07:30";
   for (const r of document.querySelectorAll('input[name="tone"]')) r.checked = r.value === me.tone;
   $("sErr").textContent = "";
@@ -358,7 +375,7 @@ $("setForm").addEventListener("submit", async e => {
   if (e.submitter?.value !== "save") return;
   e.preventDefault();
   const tone = document.querySelector('input[name="tone"]:checked')?.value;
-  const body = { name: $("sName").value, morning: $("sMornOn").checked ? $("sMorning").value : null, tone };
+  const body = { name: $("sName").value, early: +$("sEarly").value, morning: $("sMornOn").checked ? $("sMorning").value : null, tone };
   if (CFG.textsReady) { body.phone = $("sPhone").value; body.texts = $("sTexts").checked; }
   try { const d = await api("me", body); CFG.me = d.me; $("setDlg").close(); toast("Saved"); }
   catch (err) { $("sErr").textContent = err.message; }

@@ -28,3 +28,10 @@ Notification keys are created automatically the first time.
 - `netlify/functions/tick.mjs` runs every minute: sends reminders and morning rundowns
 - `netlify/lib/basic.mjs` the built-in sorter (no AI)
 - `test/` local tests (`node test/basic.test.mjs`)
+
+## A / B / C grades
+Every to-do gets a grade from how you say it: **A** must, **B** should (the default), **C** could.
+Tap the letter on a to-do to change it. A's sort to the top of Today and Anytime.
+- **A and B:** a heads-up before they're due (15 min by default, set in Settings), then the reminder. Texts for both if texts are on.
+- **A:** the reminder stays on screen until you deal with it (Android and computers; iPhone shows it like any notification).
+- **C:** just the reminder at its time, no heads-up, no text.

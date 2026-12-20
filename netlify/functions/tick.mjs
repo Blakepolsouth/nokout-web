@@ -1,45 +1,63 @@
-// Runs every minute: sends reminders that are due, and each person's morning rundown.
+// Runs every minute: early warnings for A and B to-dos, reminders that are due, and each person's morning rundown.
 import { people, getTasks, saveTasks, savePerson, pushTo, textTo, tzOf, nextRepeat, nudge } from "../lib/core.mjs";
 import { partsAt, sameDay } from "../lib/when.mjs";
 
 export const config = { schedule: "* * * * *" };
 
 const fmtTime = (ms, tz) => new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(ms);
+const gradeOf = t => t.grade || "B";
 
 export async function runTick(now = Date.now()) {
-  const out = { reminders: 0, mornings: 0 };
+  const out = { early: 0, reminders: 0, texts: 0, mornings: 0 };
   for (const p of await people()) {
-    const tz = tzOf(p);
+    const tz = tzOf(p), early = (p.early ?? 15) * 60e3;
     let list = await getTasks(p.id), changed = false;
 
-    // 1. reminders that are due (up to 30 min late, e.g. after a hiccup; older ones are skipped, not spammed)
     for (const t of list) {
-      if (t.done || !t.at || t.sent === t.at || t.at > now) continue;
+      if (t.done || !t.at) continue;
+      const g = gradeOf(t);
+
+      // 1. early warning: A and B only, a set number of minutes before
+      if (early && g !== "C" && t.warned !== t.at && t.sent !== t.at && t.at > now && t.at - now <= early) {
+        if (t.at - now > 2 * 60e3) {   // skip if it's due in a couple of minutes anyway
+          const mins = Math.round((t.at - now) / 60e3);
+          await pushTo(p, { title: `⏳ ${g} · ${t.title}`, body: `In ${mins} min (${fmtTime(t.at, tz)})`, tag: "w-" + t.id, task: t.id, u: p.id, k: p.actKey });
+          if (await textTo(p, `Nokout ${g}: ${t.title} in ${mins} min (${fmtTime(t.at, tz)})`)) out.texts++;
+          out.early++;
+        }
+        t.warned = t.at; changed = true;
+      }
+
+      // 2. the reminder itself (up to 30 min late after a hiccup; older ones are skipped, not spammed)
+      if (t.sent === t.at || t.at > now) continue;
       if (now - t.at <= 30 * 60e3) {
         const line = nudge(p, now);
-        await pushTo(p, { title: "👊 " + t.title, body: line || "Reminder", tag: "t-" + t.id, task: t.id, u: p.id, k: p.actKey });
-        await textTo(p, `Nokout: ${t.title}${line ? " — " + line : ""}`);
+        await pushTo(p, { title: `👊 ${g} · ${t.title}`, body: line || "Now", tag: "t-" + t.id, task: t.id, u: p.id, k: p.actKey, stay: g === "A" });
+        if (g !== "C" && await textTo(p, `Nokout ${g}: ${t.title} — now${line ? ". " + line : ""}`)) out.texts++;
         out.reminders++;
       }
       t.sent = t.at; changed = true;
-      // repeating: roll forward to the next time
-      if (t.repeat) { let n = nextRepeat(t, tz); while (n && n <= now) n = nextRepeat({ ...t, at: n }, tz); if (n) { t.at = n; t.sent = null; } }
+      if (t.repeat) { let n = nextRepeat(t, tz); while (n && n <= now) n = nextRepeat({ ...t, at: n }, tz); if (n) { t.at = n; t.sent = null; t.warned = null; } }
     }
 
-    // 2. morning rundown at the time they picked
+    // 3. morning rundown, A's first
     if (p.morning) {
       const lp = partsAt(now, tz), [mh, mm] = p.morning.split(":").map(Number);
       const key = `${lp.y}-${lp.m}-${lp.d}`;
       if (lp.h === mh && lp.mi >= mm && lp.mi < mm + 5 && p.lastMorning !== key) {
-        const todays = list.filter(t => !t.done && t.at && t.at >= now - 60e3 && sameDay(partsAt(t.at, tz), lp)).sort((a, b) => a.at - b.at);
+        const rank = t => "ABC".indexOf(gradeOf(t));
+        const todays = list.filter(t => !t.done && t.at && t.at >= now - 60e3 && sameDay(partsAt(t.at, tz), lp)).sort((a, b) => rank(a) - rank(b) || a.at - b.at);
+        const anyA = list.filter(t => !t.done && !t.at && gradeOf(t) === "A");
         const anytime = list.filter(t => !t.done && !t.at).length;
         const leftover = list.filter(t => !t.done && t.at && t.at < now - 60e3).length;
         if (todays.length || anytime || leftover) {
-          const first = todays.slice(0, 3).map(t => `${fmtTime(t.at, tz)} ${t.title}`).join("\n");
-          const more = todays.length > 3 ? `\n+${todays.length - 3} more` : "";
-          const body = (first || "Nothing timed today.") + more
+          const lines = todays.slice(0, 4).map(t => `${gradeOf(t)} ${fmtTime(t.at, tz)} ${t.title}`);
+          for (const t of anyA) if (lines.length < 5) lines.push(`A anytime: ${t.title}`);
+          const more = todays.length > 4 ? `\n+${todays.length - 4} more` : "";
+          const body = (lines.join("\n") || "Nothing timed today.") + more
             + (leftover ? `\n${leftover} left over from before` : "") + (anytime ? `\n${anytime} on the anytime list` : "");
-          await pushTo(p, { title: `☀️ Today: ${todays.length} ${todays.length === 1 ? "thing" : "things"}`, body, tag: "morning" });
+          const aCount = todays.filter(t => gradeOf(t) === "A").length + anyA.length;
+          await pushTo(p, { title: `☀️ Today: ${todays.length} ${todays.length === 1 ? "thing" : "things"}${aCount ? ` · ${aCount} A` : ""}`, body, tag: "morning" });
           out.mornings++;
         }
         p.lastMorning = key; await savePerson(p);

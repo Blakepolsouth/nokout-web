@@ -83,6 +83,14 @@
       <label>Day <input id="eDate" type="date"></label>
       <label>Time <input id="eTime" type="time"></label>
     </div>
+    <div class="grade-pick">
+      <span class="lbl" id="eGradeLbl">Grade</span>
+      <div class="seg" role="radiogroup" aria-labelledby="eGradeLbl">
+        <label><input type="radio" name="eGrade" value="A"> A · must</label>
+        <label><input type="radio" name="eGrade" value="B"> B · should</label>
+        <label><input type="radio" name="eGrade" value="C"> C · could</label>
+      </div>
+    </div>
     <label>Repeat
       <select id="eRepeat">
         <option value="">Doesn't repeat</option>
@@ -116,10 +124,24 @@
       </div>
     </div>
 
+    <div class="group">
+      <h3>Early warning</h3>
+      <label>A and B to-dos get a heads-up before they're due
+        <select id="sEarly">
+          <option value="0">Off</option>
+          <option value="5">5 minutes before</option>
+          <option value="10">10 minutes before</option>
+          <option value="15">15 minutes before</option>
+          <option value="30">30 minutes before</option>
+          <option value="60">1 hour before</option>
+        </select>
+      </label>
+    </div>
+
     <div class="group" id="textGroup" hidden>
       <h3>Text messages</h3>
       <label>Mobile number <input id="sPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(229) 555-0123"></label>
-      <label class="check"><input type="checkbox" id="sTexts"> Also text me each reminder</label>
+      <label class="check"><input type="checkbox" id="sTexts"> Text me for A and B to-dos (heads-up and reminder)</label>
     </div>
 
     <div class="group">

@@ -147,3 +147,15 @@ dialog h3 { margin: 0 0 2px; font: 400 12px var(--mono); letter-spacing: .1em; t
 .seg label:has(input:checked) { border-color: var(--brass); color: var(--brass); background: var(--well); }
 .seg label:has(input:focus-visible) { outline: 2px solid var(--brass); outline-offset: 2px; }
 input[type="date"], input[type="time"] { color-scheme: dark; }
+
+/* A / B / C grade */
+.grade {
+  flex: none; width: 34px; height: 34px; margin: 0 -4px 0 6px; border-radius: 8px; cursor: pointer;
+  font: 400 20px/1 var(--display); letter-spacing: .02em; display: grid; place-items: center;
+  background: transparent; border: 1px solid var(--line); color: var(--dim);
+}
+.grade.gA { background: var(--brass); border-color: var(--brass); color: var(--ground); }
+.grade.gB { border-color: var(--brass); color: var(--brass); }
+.item.done .grade { opacity: .45; }
+.grade-pick { display: grid; gap: 6px; }
+.grade-pick .lbl { font: 400 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--brass); }

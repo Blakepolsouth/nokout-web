@@ -36,7 +36,9 @@ export function splitItems(text) {
       if (i === 0) { cur = piece; return; }
       const sep = seps[i - 1] || " ";
       const stripped = cleanFront(piece);
-      const startsNew = VERB_RE.test(piece) || VERB_RE.test(stripped) || /^(?:i|we)\b/i.test(piece) || /^(?:remind|don'?t)\b/i.test(piece);
+      const words = stripped.split(/\s+/).filter(Boolean).length;
+      const startsNew = VERB_RE.test(piece) || VERB_RE.test(stripped) || /^(?:i|we|maybe)\b/i.test(piece) || /^(?:remind|don'?t)\b/i.test(piece)
+        || (sep.includes(",") && words >= 3);   // after a comma, a longer phrase is its own to-do; "eggs, milk" stays together
       // "at 3 and 4" or "mom and dad" stay together
       if (startsNew && cur) { out.push(cur); cur = piece; }
       else cur = cur + sep + piece;
@@ -155,11 +157,23 @@ export function readOne(raw, now, tz) {
     .replace(/\s+(?:on|at|by|around|for|in)\s*$/i, "")
     .replace(/^(?:to|on|at|by)\s+/i, "")
     .replace(/\s+(?:please|thanks|thank you)$/i, "")
+    .replace(/^(?:maybe|urgent:?|important:?)\s+/i, "")
+    .replace(/\s+(?:sometime|someday|some day|eventually|whenever|at some point|no rush)$/i, "")
     .replace(/\s+,/g, ",").replace(/^[,\s]+|[,\s]+$/g, "")
     .trim();
   if (!title) title = raw.trim();
   title = title.charAt(0).toUpperCase() + title.slice(1);
-  return { title, local, repeat };
+  return { title, local, repeat, grade: gradeOf(raw, local, now, tz) };
+}
+
+/* A = must, B = should, C = could. Guessed from the words used; anything unclear is B. */
+const A_WORDS = /\b(?:must|urgent|asap|important|critical|deadline|due|don'?t forget|can'?t forget|make sure|bill|pay|rent|appointment|dentist|doctor|meds?|medicine|pick up (?:the )?kids?|court|tax(?:es)?)\b/i;
+const C_WORDS = /\b(?:maybe|might|sometime|some ?day|eventually|when i get a chance|if i (?:can|have time)|would be nice|could|whenever|no rush|at some point|think about)\b/i;
+export function gradeOf(raw, local, now, tz) {
+  const s = " " + raw + " ";
+  if (C_WORDS.test(s)) return "C";
+  if (A_WORDS.test(s)) return "A";
+  return "B";
 }
 
 export function sortBasic(text, now, tz) {

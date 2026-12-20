@@ -1,5 +1,5 @@
 // Everything the app talks to lives here: /api/join, /api/me, /api/tasks, /api/sort, /api/test, /api/act, /api/transcribe
-import { json, newId, sameSecret, person, savePerson, publicPerson, tzOf, getTasks, saveTasks, sortSpeech, makeTask,
+import { gradeOk, json, newId, sameSecret, person, savePerson, publicPerson, tzOf, getTasks, saveTasks, sortSpeech, makeTask,
   vapidKeys, pushTo, textTo, textsReady, cleanPhone, store } from "../lib/core.mjs";
 import { validTz } from "../lib/when.mjs";
 
@@ -49,6 +49,7 @@ async function setMe(p, b) {
   if (typeof b.name === "string") p.name = b.name.trim().slice(0, 40) || p.name;
   if (b.tz && validTz(b.tz)) p.tz = b.tz;
   if (b.tone && ["friendly", "coach", "plain"].includes(b.tone)) p.tone = b.tone;
+  if ("early" in b) p.early = [0, 5, 10, 15, 30, 60].includes(+b.early) ? +b.early : 15;
   if ("morning" in b) p.morning = b.morning && /^\d{2}:\d{2}$/.test(b.morning) ? b.morning : null;
   if ("phone" in b) {
     if (!b.phone) p.phone = "";
@@ -86,13 +87,14 @@ async function editTasks(p, b) {
     case "add": {
       const title = String(b.title || "").trim().slice(0, 200);
       if (!title) return json({ error: "Give it a name." }, 400);
-      list.push({ id: newId(6), title, at: num(b.at), repeat: rep(b.repeat), done: false, created: now, sent: null });
+      list.push({ id: newId(6), title, at: num(b.at), repeat: rep(b.repeat), grade: gradeOk(b.grade), done: false, created: now, sent: null, warned: null });
       break;
     }
     case "edit": {
       const t = find(b.id); if (!t) return json({ error: "That to-do is gone." }, 404);
       if (typeof b.title === "string" && b.title.trim()) t.title = b.title.trim().slice(0, 200);
-      if ("at" in b) { const at = num(b.at); if (at !== t.at) { t.at = at; t.sent = null; } }
+      if ("at" in b) { const at = num(b.at); if (at !== t.at) { t.at = at; t.sent = null; t.warned = null; } }
+      if ("grade" in b) t.grade = gradeOk(b.grade);
       if ("repeat" in b) t.repeat = rep(b.repeat);
       if ("done" in b) { t.done = !!b.done; t.doneAt = t.done ? now : null; }
       break;
@@ -123,7 +125,7 @@ async function act({ u, k, id, a }) {
   const list = await getTasks(p.id), t = list.find(x => x.id === id);
   if (!t) return json({ ok: true });
   if (a === "done") { t.done = true; t.doneAt = Date.now(); }
-  else if (a === "snooze") { t.at = Date.now() + 10 * 60e3; t.sent = null; t.done = false; }
+  else if (a === "snooze") { t.at = Date.now() + 10 * 60e3; t.sent = null; t.warned = t.at; t.done = false; }
   await saveTasks(p.id, list);
   return json({ ok: true });
 }

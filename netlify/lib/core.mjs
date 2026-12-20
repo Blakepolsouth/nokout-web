@@ -28,7 +28,7 @@ export async function people() {
 export const savePerson = p => store().setJSON("p/" + p.id, p);
 export const tzOf = p => (p && validTz(p.tz) ? p.tz : "America/New_York");
 export const publicPerson = p => ({ id: p.id, name: p.name, tz: tzOf(p), hasPush: !!(p.subs && p.subs.length),
-  phone: p.phone || "", texts: !!p.texts, morning: p.morning ?? "07:30", tone: p.tone || "friendly" });
+  phone: p.phone || "", texts: !!p.texts, morning: p.morning ?? "07:30", tone: p.tone || "friendly", early: p.early ?? 15 });
 
 /* To-dos: one list per person. */
 export const getTasks = async id => (await store().get("t/" + id, { type: "json" })) || [];
@@ -49,12 +49,13 @@ async function sortAI(text, now, tz, key) {
   const pad = n => String(n).padStart(2, "0");
   const nowLocal = `${p.y}-${pad(p.m)}-${pad(p.d)} ${pad(p.h)}:${pad(p.mi)} (${wd})`;
   const system = `You turn a person's spoken brain-dump into a clean to-do list. Right now it is ${nowLocal} where they are.
-Return ONLY JSON: {"tasks":[{"title":"...","when":"YYYY-MM-DDTHH:MM" or null,"repeat":null|"daily"|"weekdays"|"weekly"}]}
+Return ONLY JSON: {"tasks":[{"title":"...","when":"YYYY-MM-DDTHH:MM" or null,"repeat":null|"daily"|"weekdays"|"weekly","grade":"A"|"B"|"C"}]}
 Rules:
 - One task per separate thing to do. Keep lists of items to buy in one task ("Buy milk, eggs and bread").
 - Title: short, starts with a verb, no filler ("I need to", "um", "remind me to"), keep names and details. Don't add anything they didn't say.
 - "when" is their local time for the reminder. Only set it if they gave a time or day. A day with no time → 09:00. "tonight" → 20:00, "this afternoon" → 15:00, "this evening" → 18:00, "in 20 minutes" → now + 20 min. A bare hour 1-6 with no am/pm means pm. Never set a time in the past.
 - "every day/morning" → repeat "daily", "weekdays" → "weekdays", "every Monday" → "weekly" with "when" on the next Monday.
+- "grade": A = must do (bills, deadlines, appointments, health, kids, anything they stress as important or have to), B = should do (the normal default), C = nice to do (maybe, someday, whenever, no rush).
 - If it isn't a to-do at all (small talk), return {"tasks":[]}.`;
   // Fast, cheap model first; falls back to an older name if the account doesn't have it.
   const models = [process.env.AI_MODEL, "claude-haiku-5-5", "claude-haiku-4-5"].filter(Boolean);
@@ -76,15 +77,18 @@ Rules:
     let local = null;
     const m = String(t.when || "").match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
     if (m) local = { y: +m[1], m: +m[2], d: +m[3], h: +m[4], mi: +m[5] };
-    return { title: String(t.title).slice(0, 200), local, repeat: ["daily", "weekdays", "weekly"].includes(t.repeat) ? t.repeat : null };
+    return { title: String(t.title).slice(0, 200), local, repeat: ["daily", "weekdays", "weekly"].includes(t.repeat) ? t.repeat : null, grade: GRADES.includes(t.grade) ? t.grade : "B" };
   });
 }
+
+export const GRADES = ["A", "B", "C"];
+export const gradeOk = g => (GRADES.includes(g) ? g : "B");
 
 /* A sorted item → a stored to-do. */
 export function makeTask(item, tz, now = Date.now()) {
   let at = item.local ? zoned(item.local, tz) : null;
   if (at && at < now - 60e3) at = null;   // never schedule in the past
-  return { id: newId(6), title: item.title, at, repeat: item.repeat || null, done: false, created: now, sent: null };
+  return { id: newId(6), title: item.title, at, repeat: item.repeat || null, grade: gradeOk(item.grade), done: false, created: now, sent: null, warned: null };
 }
 
 /* Next time for a repeating to-do, after it fires. */
@@ -127,11 +131,12 @@ export function cleanPhone(s) {
 export async function textTo(p, body) {
   if (!textsReady() || !p.texts || !p.phone) return false;
   const { TWILIO_SID: sid, TWILIO_TOKEN: tok, TWILIO_FROM: from } = process.env;
-  const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+  let r;
+  try { r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
     method: "POST",
     headers: { authorization: "Basic " + Buffer.from(sid + ":" + tok).toString("base64"), "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ To: p.phone, From: from, Body: body.slice(0, 320) }),
-  });
+  }); } catch (e) { console.log("Text failed", e.message); return false; }
   if (!r.ok) console.log("Text failed", r.status, (await r.text()).slice(0, 200));
   return r.ok;
 }
