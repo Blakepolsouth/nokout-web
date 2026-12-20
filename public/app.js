@@ -52,16 +52,16 @@ async function loadTasks() { TASKS = (await api("tasks")).tasks; render(); }
 
 const dayKey = ms => new Date(ms).toDateString();
 function when(t) {
-  if (!t.at) return t.repeat ? repeatWord(t.repeat) : "";
+  if (!t.at) return t.repeat ? "↻ " + repeatWord(t.repeat) : "";
   const d = new Date(t.at), now = new Date();
   const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const tom = new Date(now); tom.setDate(now.getDate() + 1);
   let day;
-  if (dayKey(t.at) === dayKey(now)) day = "Today";
-  else if (dayKey(t.at) === dayKey(tom)) day = "Tomorrow";
-  else if (t.at - now < 6 * 864e5 && t.at > now) day = d.toLocaleDateString([], { weekday: "long" });
-  else day = d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
-  return `${day}, ${time}${t.repeat ? " · " + repeatWord(t.repeat) : ""}`;
+  if (dayKey(t.at) === dayKey(now)) day = "";
+  else if (dayKey(t.at) === dayKey(tom)) day = "Tmrw";
+  else if (t.at - now < 6 * 864e5 && t.at > now) day = d.toLocaleDateString([], { weekday: "short" });
+  else day = d.toLocaleDateString([], { month: "short", day: "numeric" });
+  return `${day ? day + " " : ""}${time}${t.repeat ? " ↻" : ""}`;
 }
 const repeatWord = r => ({ daily: "every day", weekdays: "weekdays", weekly: "every week" }[r] || "");
 
@@ -77,7 +77,7 @@ function render() {
   const box = $("lists"); box.replaceChildren();
   for (const [name, list] of groups) {
     if (!list.length) continue;
-    const sec = document.createElement("section"); sec.className = "sec";
+    const sec = document.createElement("section"); sec.className = "sec" + (name === "Today" ? " today" : "");
     const h = document.createElement("h2"); h.textContent = name;
     const n = document.createElement("span"); n.className = "n"; n.textContent = list.length; h.append(n);
     const ul = document.createElement("ul"); ul.className = "items";
@@ -131,7 +131,8 @@ function setState(s) {
   ring.classList.toggle("sorting", s === "sorting");
   $("talkWord").textContent = s === "listening" ? "Done" : s === "sorting" ? "…" : "Talk";
   $("talk").setAttribute("aria-label", s === "listening" ? "Stop and sort" : s === "sorting" ? "Sorting" : "Tap and talk");
-  $("hint").textContent = s === "listening" ? "Listening. Tap when you're done." : s === "sorting" ? "Sorting it out…" : "Tap and say everything on your mind.";
+  $("hint").classList.toggle("on", s !== "idle");
+  $("hint").textContent = s === "listening" ? "Listening. Tap when you're done." : s === "sorting" ? "Sorting it out…" : "Say it all. I'll sort it.";
   if (s !== "listening") $("ring").style.removeProperty("--lvl");
 }
 

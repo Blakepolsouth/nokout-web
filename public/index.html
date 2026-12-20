@@ -5,18 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nokout</title>
 <meta name="description" content="Tap, talk, and get a sorted to-do list with reminders.">
-<meta name="theme-color" content="#F2CB3D" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1C1A16" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#1F241C">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nokout">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400..600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
@@ -24,7 +23,7 @@
 <!-- First time on this phone -->
 <main id="joinView" class="join" hidden>
   <h1 class="mark">Nokout</h1>
-  <p class="lede">Tap the button. Say everything on your mind. It turns into a to-do list and reminds you when it's time.</p>
+  <p class="lede">Tap the button and say everything on your mind. It becomes a to-do list, and you get reminded when it's time.</p>
   <form id="joinForm" class="card form">
     <label>Your name <input id="jName" autocomplete="given-name" maxlength="40" required></label>
     <label>Family code <input id="jCode" autocomplete="off" autocapitalize="none" required></label>
@@ -45,10 +44,11 @@
   <section class="talk" aria-live="polite">
     <div class="ring" id="ring">
       <button id="talk" class="talk-btn" aria-label="Tap and talk">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
         <span class="talk-word" id="talkWord">Talk</span>
       </button>
     </div>
-    <p class="hint" id="hint">Tap and say everything on your mind.</p>
+    <p class="hint" id="hint">Say it all. I'll sort it.</p>
     <p class="heard" id="heard" hidden></p>
     <button class="link" id="typeIt">or type it</button>
   </section>
