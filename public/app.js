@@ -351,7 +351,7 @@ async function stop() {
   await sortText(finalText);
 }
 
-function showHeard(text) { const h = $("heard"); h.textContent = text ? "“" + text + "”" : ""; h.hidden = !text; }
+function showHeard(text) { const h = $("heard"); h.textContent = text ? (/^Recording/.test(text) ? text : "Heard: “" + text + "”") : ""; h.hidden = !text; }
 
 async function sortText(text) {
   text = (text || "").trim();
@@ -367,7 +367,7 @@ async function sortText(text) {
     const byList = {}; for (const a of la) byList[a.list] = (byList[a.list] || 0) + 1;
     for (const [l, c] of Object.entries(byList)) parts.push(`${c} to ${l}`);
     toast(parts.length ? "Added " + parts.join(", ") : "Didn't find a to-do in that.", n ? d.added.map(t => t.id) : null);
-    showHeard("");
+    showHeard(text);   // leave what it heard on screen, so a miss is easy to spot
     if (n && d.added.some(t => t.at)) pushNag(true);
   } catch (e) { toast(e.message); }
   setState("idle");

@@ -17,7 +17,10 @@ const PATTERNS = [
 /* Store talk without the word "list": "I need to get mayo at the grocery store", "grab milk from Publix",
    "pick up light bulbs at Home Depot". Anything with a time or day stays a to-do ("pick up meds at CVS at 3"). */
 const STORES = "grocery(?:\\s+store)?|groceries|supermarket|(?:the\\s+)?store|publix|kroger|walmart|wal-mart|target|costco|aldi|sam'?s(?:\\s+club)?|home\\s+depot|lowe'?s|winn[- ]dixie|food\\s+lion|piggly\\s+wiggly|harris\\s+teeter|whole\\s+foods|trader\\s+joe'?s|dollar\\s+general|dollar\\s+tree|cvs|walgreens|tractor\\s+supply|bass\\s+pro|academy|ace(?:\\s+hardware)?|the\\s+hardware\\s+store|hardware\\s+store|farmers'?\\s+market";
-const STORE_RE = new RegExp(`\\b(?:and\\s+|also\\s+|then\\s+)*(?:(?:i|we)\\s+)?(?:(?:need|have|got|gotta|want)\\s+(?:to\\s+)?|should\\s+|must\\s+|remember\\s+to\\s+|don'?t\\s+forget\\s+(?:to\\s+)?|remind\\s+me\\s+to\\s+)?(?:get|buy|grab|pick\\s+up|pickup|order)\\s+(.+?)\\s+(?:at|from|@)\\s+(?:the\\s+)?(${STORES})\\b`, "i");
+const STORE_VIA = "(?:at|from|@|for|to)|(?:when|whenever|while|next\\s+time|the\\s+next\\s+time)\\s+(?:i|we)(?:'m|'re|\\s+am|\\s+are)?(?:\\s+(?:go|get|stop|run|swing|head))?(?:\\s+(?:by|in|over))?\\s+(?:at|to|by|in|into)?|on\\s+(?:my|the|our)\\s+way\\s+(?:to|home\\s+from)";
+const STORE_RE = new RegExp(`\\b(?:and\\s+|also\\s+|then\\s+|so\\s+|um+\\s+|uh+\\s+|okay\\s+|ok\\s+)*(?:(?:i|we)\\s+)?(?:(?:need|have|got|gotta|want|wanna)\\s+(?:to\\s+)?|should\\s+|must\\s+|remember\\s+to\\s+|don'?t\\s+forget\\s+(?:to\\s+)?|remind\\s+me\\s+to\\s+)?(?:get|buy|grab|pick\\s+up|pickup|order|need|want)\\s+(.+?)\\s+(?:${STORE_VIA})\\s*(?:the\\s+)?(${STORES})\\b`, "i");
+const STORE_RE2 = new RegExp(`\\b(?:when|whenever|while|next\\s+time|the\\s+next\\s+time)\\s+(?:i|we)(?:'m|'re|\\s+am|\\s+are)?(?:\\s+(?:go|get|stop|run|head))?\\s+(?:at|to|by|in)?\\s*(?:the\\s+)?(${STORES})\\b[,\\s]+(?:(?:i|we)\\s+(?:need|want|have|gotta|got)\\s+(?:to\\s+)?)?(?:get|buy|grab|pick\\s+up)?\\s*(.+)$`, "i");
+const STORE_RE3 = new RegExp(`^\\s*([^,.]{1,40}?)\\s+(?:for|from|at)\\s+(?:the\\s+)?(${STORES})\\s*[.!]?\\s*$`, "i");
 const TIMEY = /\b(?:today|tonight|tomorrow|tmrw|morning|afternoon|evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|noon|midnight|weekend|next\s+week|every|daily|\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)|at\s+\d{1,2}(?::\d{2})?\b|in\s+\d+\s+(?:min|hour))/i;
 const storeName = st => {
   const n = st.toLowerCase().replace(/^the\s+/, "");
@@ -40,7 +43,7 @@ export function splitThings(s) {
   return String(s || "")
     .replace(/[.!?]+$/, "")
     .split(/\s*,\s*(?:and\s+|also\s+|plus\s+)?|\s+and\s+also\s+|\s+and\s+|\s+plus\s+|\s+also\s+|\s*;\s*/i)
-    .map(x => x.replace(/^(?:some|a\s+couple(?:\s+of)?|more|another|an?)\s+(?=\S)/i, m => (/^an?\s+$/i.test(m) ? "" : m)).trim())
+    .map(x => x.replace(/^(?:some|a\s+couple(?:\s+of)?|more|another|an?|a\s+few|a\s+little)\s+(?=\S)/i, m => (/^(?:an?|some|more|a\s+little)\s+$/i.test(m) ? "" : m)).trim())
     .map(x => x.replace(/^(?:and|also|plus|then)\s+/i, "").replace(/\s+(?:too|as well)$/i, "").trim())
     .filter(x => x.length > 0 && x.length <= 80 && !/^(?:that'?s it|that is all|done)$/i.test(x))
     .map(x => x.charAt(0).toUpperCase() + x.slice(1));
@@ -79,7 +82,18 @@ export function pullLists(text) {
       adds.push({ list: storeName(sm[2]), items });
       s = (s.slice(0, sm.index) + " " + s.slice(sm.index + sm[0].length)).replace(/\s+/g, " ").replace(/^[\s,.;]+|[\s,;]+$/g, "");
     }
-    if (s.replace(/[^a-z0-9]/gi, "").length > 1) left.push(s);
+    {   // "next time I'm at the store, I need mayo" and short "mayo for the grocery store"
+      let m2;
+      if ((m2 = s.match(STORE_RE2)) && !TIMEY.test(m2[0])) {
+        const items = splitThings(m2[2]);
+        if (items.length) { adds.push({ list: storeName(m2[1]), items }); s = s.slice(0, m2.index); }
+      } else if ((m2 = s.match(STORE_RE3)) && !TIMEY.test(m2[0]) && m2[1].split(/\s+/).length <= 5) {
+        const items = splitThings(m2[1]);
+        if (items.length) { adds.push({ list: storeName(m2[2]), items }); s = ""; }
+      }
+    }
+    const meat = s.replace(/\b(?:um+|uh+|okay|ok|so|and|also|then|like|well|alright|all\s+right|oh)\b/gi, " ").replace(/[^a-z0-9]/gi, "");
+    if (meat.length > 2) left.push(s);
   }
   return { rest: left.join(" ").trim(), adds };
 }
