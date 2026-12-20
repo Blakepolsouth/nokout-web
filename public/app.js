@@ -221,11 +221,23 @@ async function startRecorder() {
     media.start(250);
     levelMeter(stream);
     showHeard("Recording…");
-  } catch {
+  } catch (err) {
     setState("idle"); clearTimeout(stopTimer);
-    openType("The microphone is blocked. Allow it in your browser settings, or type it here.");
+    micHelp(err && err.name);
   }
 }
+
+/* The phone only asks for the mic once. If that was missed or blocked, it won't ask again, so show exactly where to switch it on. */
+function micHelp(name) {
+  const android = /android/i.test(navigator.userAgent);
+  $("micWhy").textContent = name === "NotFoundError"
+    ? "This phone didn't hand over a microphone. If another app is using it (a call, a voice memo), close that and try again."
+    : "Your phone said no to the microphone without asking. That happens when it was blocked once before, or when Nokout was opened inside another app (like a link in Facebook or Messages).";
+  $("micIos").hidden = !isiOS; $("micAndroid").hidden = !android; $("micOther").hidden = isiOS || android;
+  $("micDlg").showModal();
+}
+$("micRetry").onclick = () => { $("micDlg").close(); start(); };
+$("micType").onclick = () => { $("micDlg").close(); openType(); };
 
 function levelMeter(stream) {
   try {
