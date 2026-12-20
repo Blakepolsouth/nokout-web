@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nokout</title>
+<meta name="description" content="Tap, talk, and get a sorted to-do list with reminders.">
+<meta name="theme-color" content="#F2CB3D" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1A16" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nokout">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<!-- First time on this phone -->
+<main id="joinView" class="join" hidden>
+  <h1 class="mark">Nokout</h1>
+  <p class="lede">Tap the button. Say everything on your mind. It turns into a to-do list and reminds you when it's time.</p>
+  <form id="joinForm" class="card form">
+    <label>Your name <input id="jName" autocomplete="given-name" maxlength="40" required></label>
+    <label>Family code <input id="jCode" autocomplete="off" autocapitalize="none" required></label>
+    <button class="btn solid" type="submit">Get started</button>
+    <p class="err" id="jErr" role="alert"></p>
+  </form>
+</main>
+
+<!-- Main -->
+<main id="appView" hidden>
+  <header class="top">
+    <h1 class="mark small">Nokout</h1>
+    <button class="icon-btn" id="openSettings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.7a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+    </button>
+  </header>
+
+  <section class="talk" aria-live="polite">
+    <div class="ring" id="ring">
+      <button id="talk" class="talk-btn" aria-label="Tap and talk">
+        <span class="talk-word" id="talkWord">Talk</span>
+      </button>
+    </div>
+    <p class="hint" id="hint">Tap and say everything on your mind.</p>
+    <p class="heard" id="heard" hidden></p>
+    <button class="link" id="typeIt">or type it</button>
+  </section>
+
+  <form id="typeBox" class="card form type-box" hidden>
+    <label for="typeText" class="sr">What's on your mind</label>
+    <textarea id="typeText" rows="3" placeholder="Call mom at 3, pay the power bill Friday, take vitamins every morning"></textarea>
+    <div class="row-btns">
+      <button class="btn" type="button" id="typeCancel">Cancel</button>
+      <button class="btn solid" type="submit">Sort it</button>
+    </div>
+  </form>
+
+  <div class="push-nag card" id="pushNag" hidden>
+    <p>Reminders need notifications turned on for this phone.</p>
+    <button class="btn solid" id="nagOn">Turn on notifications</button>
+  </div>
+
+  <div id="lists"></div>
+  <p class="empty" id="empty" hidden>Nothing here yet. Tap the button and start talking.</p>
+</main>
+
+<!-- Toast -->
+<div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button class="link" id="toastUndo" hidden>Undo</button></div>
+
+<!-- Edit one to-do -->
+<dialog id="editDlg" class="sheet">
+  <form method="dialog" id="editForm" class="form">
+    <h2>Edit</h2>
+    <label>What <input id="eTitle" maxlength="200" required></label>
+    <div class="two">
+      <label>Day <input id="eDate" type="date"></label>
+      <label>Time <input id="eTime" type="time"></label>
+    </div>
+    <label>Repeat
+      <select id="eRepeat">
+        <option value="">Doesn't repeat</option>
+        <option value="daily">Every day</option>
+        <option value="weekdays">Weekdays</option>
+        <option value="weekly">Every week</option>
+      </select>
+    </label>
+    <button type="button" class="link" id="eNoTime">No reminder (anytime)</button>
+    <div class="row-btns">
+      <button class="btn danger" type="button" id="eDelete">Delete</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn solid" id="eSave" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Settings -->
+<dialog id="setDlg" class="sheet">
+  <form method="dialog" class="form" id="setForm">
+    <h2>Settings</h2>
+    <label>Your name <input id="sName" maxlength="40"></label>
+
+    <div class="group">
+      <h3>Notifications</h3>
+      <p class="note" id="pushState"></p>
+      <p class="note ios" id="iosHint" hidden>On iPhone: tap Share, then <b>Add to Home Screen</b>, and open Nokout from there. Then turn on notifications.</p>
+      <div class="row-btns left">
+        <button type="button" class="btn solid" id="pushOn">Turn on notifications</button>
+        <button type="button" class="btn" id="testBtn">Send a test</button>
+      </div>
+    </div>
+
+    <div class="group" id="textGroup" hidden>
+      <h3>Text messages</h3>
+      <label>Mobile number <input id="sPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(229) 555-0123"></label>
+      <label class="check"><input type="checkbox" id="sTexts"> Also text me each reminder</label>
+    </div>
+
+    <div class="group">
+      <h3>Morning rundown</h3>
+      <label class="check"><input type="checkbox" id="sMornOn"> Send me today's list each morning</label>
+      <label>At <input type="time" id="sMorning" value="07:30"></label>
+    </div>
+
+    <div class="group">
+      <h3>Reminder voice</h3>
+      <div class="seg" role="radiogroup" aria-label="Reminder voice">
+        <label><input type="radio" name="tone" value="friendly"> Friendly</label>
+        <label><input type="radio" name="tone" value="coach"> Coach</label>
+        <label><input type="radio" name="tone" value="plain"> Just the facts</label>
+      </div>
+    </div>
+
+    <p class="err" id="sErr" role="alert"></p>
+    <div class="row-btns">
+      <button type="button" class="btn" id="signOut">Sign out here</button>
+      <button class="btn solid" value="save" id="sSave">Save</button>
+    </div>
+    <p class="note small" id="aboutLine"></p>
+  </form>
+</dialog>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

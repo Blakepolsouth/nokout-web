@@ -1,0 +1,370 @@
+// Nokout app: one button → speech → sorted to-dos → reminders.
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+};
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+let KEY = store.get("nok-key"), CFG = null, TASKS = [];
+
+/* ---------- server ---------- */
+async function api(path, body) {
+  const r = await fetch("/api/" + path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "content-type": "application/json", ...(KEY ? { "x-nok": KEY } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) { signOut(); throw new Error("Please sign in again."); }
+  if (!r.ok) throw new Error(d.error || "Something went wrong.");
+  return d;
+}
+
+/* ---------- start ---------- */
+async function boot() {
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  if (!KEY) return showJoin();
+  $("appView").hidden = false;
+  try {
+    CFG = await api("me");
+    if (CFG.me.tz !== TZ) api("me", { tz: TZ }).catch(() => {});
+    await loadTasks();
+    pushNag();
+  } catch (e) { toast(e.message); }
+}
+
+function showJoin() {
+  $("appView").hidden = true; $("joinView").hidden = false;
+  $("joinForm").onsubmit = async e => {
+    e.preventDefault(); $("jErr").textContent = "";
+    try {
+      const d = await api("join", { name: $("jName").value, code: $("jCode").value, tz: TZ });
+      KEY = d.key; store.set("nok-key", KEY);
+      $("joinView").hidden = true; boot();
+    } catch (err) { $("jErr").textContent = err.message; }
+  };
+}
+
+function signOut() { KEY = null; store.set("nok-key", null); location.reload(); }
+
+/* ---------- list ---------- */
+async function loadTasks() { TASKS = (await api("tasks")).tasks; render(); }
+
+const dayKey = ms => new Date(ms).toDateString();
+function when(t) {
+  if (!t.at) return t.repeat ? repeatWord(t.repeat) : "";
+  const d = new Date(t.at), now = new Date();
+  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const tom = new Date(now); tom.setDate(now.getDate() + 1);
+  let day;
+  if (dayKey(t.at) === dayKey(now)) day = "Today";
+  else if (dayKey(t.at) === dayKey(tom)) day = "Tomorrow";
+  else if (t.at - now < 6 * 864e5 && t.at > now) day = d.toLocaleDateString([], { weekday: "long" });
+  else day = d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  return `${day}, ${time}${t.repeat ? " · " + repeatWord(t.repeat) : ""}`;
+}
+const repeatWord = r => ({ daily: "every day", weekdays: "weekdays", weekly: "every week" }[r] || "");
+
+function render() {
+  const now = Date.now(), endToday = new Date(); endToday.setHours(23, 59, 59, 999);
+  const open = TASKS.filter(t => !t.done);
+  const groups = [
+    ["Today", open.filter(t => t.at && t.at <= endToday).sort((a, b) => a.at - b.at)],
+    ["Coming up", open.filter(t => t.at && t.at > endToday).sort((a, b) => a.at - b.at)],
+    ["Anytime", open.filter(t => !t.at).sort((a, b) => a.created - b.created)],
+    ["Done", TASKS.filter(t => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0))],
+  ];
+  const box = $("lists"); box.replaceChildren();
+  for (const [name, list] of groups) {
+    if (!list.length) continue;
+    const sec = document.createElement("section"); sec.className = "sec";
+    const h = document.createElement("h2"); h.textContent = name;
+    const n = document.createElement("span"); n.className = "n"; n.textContent = list.length; h.append(n);
+    const ul = document.createElement("ul"); ul.className = "items";
+    for (const t of list) ul.append(row(t, now));
+    sec.append(h, ul);
+    if (name === "Done") {
+      const c = document.createElement("button"); c.className = "link clear-done"; c.textContent = "Clear done";
+      c.onclick = async () => { TASKS = (await api("tasks", { op: "clearDone" })).tasks; render(); };
+      sec.append(c);
+    }
+    box.append(sec);
+  }
+  $("empty").hidden = TASKS.length > 0;
+}
+
+function row(t, now) {
+  const li = document.createElement("li"); li.className = "item" + (t.done ? " done" : "");
+  const tick = document.createElement("button"); tick.className = "tick";
+  tick.setAttribute("aria-label", (t.done ? "Mark not done: " : "Mark done: ") + t.title);
+  tick.append(document.createElement("i"));
+  tick.onclick = () => setDone(t, !t.done);
+  const body = document.createElement("button"); body.className = "body";
+  const b = document.createElement("b"); b.textContent = t.title;
+  body.append(b);
+  const w = when(t);
+  if (w) { const s = document.createElement("small"); s.textContent = w; if (!t.done && t.at && t.at < now) s.className = "late"; body.append(s); }
+  body.onclick = () => openEdit(t);
+  li.append(tick, body);
+  return li;
+}
+
+async function setDone(t, done) {
+  t.done = done; t.doneAt = done ? Date.now() : null; render();
+  try { TASKS = (await api("tasks", { op: "edit", id: t.id, done })).tasks; render(); }
+  catch (e) { toast(e.message); }
+}
+
+/* ---------- talking ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let state = "idle", rec = null, media = null, chunks = [], finalText = "", stopTimer = null, meter = null;
+
+$("talk").onclick = () => {
+  if (state === "idle") start();
+  else if (state === "listening") stop();
+};
+
+function setState(s) {
+  state = s;
+  const ring = $("ring");
+  ring.classList.toggle("listening", s === "listening");
+  ring.classList.toggle("sorting", s === "sorting");
+  $("talkWord").textContent = s === "listening" ? "Done" : s === "sorting" ? "…" : "Talk";
+  $("talk").setAttribute("aria-label", s === "listening" ? "Stop and sort" : s === "sorting" ? "Sorting" : "Tap and talk");
+  $("hint").textContent = s === "listening" ? "Listening. Tap when you're done." : s === "sorting" ? "Sorting it out…" : "Tap and say everything on your mind.";
+  if (s !== "listening") $("ring").style.removeProperty("--lvl");
+}
+
+async function start() {
+  finalText = ""; showHeard("");
+  const useRecorder = CFG && CFG.transcribe && window.MediaRecorder && navigator.mediaDevices;
+  if (!useRecorder && !SR) { openType("Voice isn't supported in this browser. Type it, or use the mic on your keyboard."); return; }
+  setState("listening");
+  stopTimer = setTimeout(() => state === "listening" && stop(), 120000);  // 2 minute cap
+  if (useRecorder) return startRecorder();
+  startSpeech();
+}
+
+function startSpeech() {
+  rec = new SR();
+  rec.lang = navigator.language || "en-US";
+  rec.continuous = true; rec.interimResults = true;
+  rec.onresult = e => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) finalText += (finalText ? " " : "") + r[0].transcript.trim();
+      else interim += r[0].transcript;
+    }
+    showHeard((finalText + " " + interim).trim());
+  };
+  rec.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      setState("idle"); clearTimeout(stopTimer);
+      openType("The microphone is blocked. Allow it in your browser settings, or type it here.");
+    }
+  };
+  rec.onend = () => { if (state === "listening") { try { rec.start(); } catch { stop(); } } };  // keeps going through pauses
+  try { rec.start(); } catch { setState("idle"); openType("Couldn't start the microphone. Type it here."); }
+}
+
+async function startRecorder() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    chunks = [];
+    media = new MediaRecorder(stream);
+    media.ondataavailable = e => e.data.size && chunks.push(e.data);
+    media.start(250);
+    levelMeter(stream);
+    showHeard("Recording…");
+  } catch {
+    setState("idle"); clearTimeout(stopTimer);
+    openType("The microphone is blocked. Allow it in your browser settings, or type it here.");
+  }
+}
+
+function levelMeter(stream) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)(), an = ctx.createAnalyser();
+    ctx.createMediaStreamSource(stream).connect(an); an.fftSize = 256;
+    const buf = new Uint8Array(an.frequencyBinCount);
+    const tick = () => {
+      if (state !== "listening") { ctx.close(); return; }
+      an.getByteTimeDomainData(buf);
+      let peak = 0; for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+      $("ring").style.setProperty("--lvl", (1 + Math.min(peak / 128, 1) * .18).toFixed(3));
+      meter = requestAnimationFrame(tick);
+    };
+    tick();
+  } catch {}
+}
+
+async function stop() {
+  clearTimeout(stopTimer);
+  if (media) {
+    const m = media; media = null;
+    setState("sorting"); showHeard("");
+    const blob = await new Promise(res => { m.onstop = () => res(new Blob(chunks, { type: m.mimeType || "audio/webm" })); m.stop(); });
+    m.stream.getTracks().forEach(t => t.stop());
+    try {
+      const r = await fetch("/api/transcribe", { method: "POST", headers: { "content-type": blob.type, "x-nok": KEY }, body: blob });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Couldn't hear that.");
+      finalText = d.text || "";
+      showHeard(finalText);
+    } catch (e) { setState("idle"); toast(e.message); return; }
+  } else if (rec) {
+    setState("sorting");
+    const r = rec; rec = null;
+    await new Promise(res => { r.onend = res; try { r.stop(); } catch { res(); } setTimeout(res, 1200); });
+  }
+  await sortText(finalText);
+}
+
+function showHeard(text) { const h = $("heard"); h.textContent = text ? "“" + text + "”" : ""; h.hidden = !text; }
+
+async function sortText(text) {
+  text = (text || "").trim();
+  if (!text) { setState("idle"); toast("I didn't catch anything. Try again."); return; }
+  setState("sorting");
+  try {
+    const d = await api("sort", { text, tz: TZ });
+    TASKS = d.tasks; render();
+    const n = d.added.length;
+    toast(n ? `Added ${n} ${n === 1 ? "to-do" : "to-dos"}` : "Didn't find a to-do in that.", n ? d.added.map(t => t.id) : null);
+    showHeard("");
+    if (n && d.added.some(t => t.at)) pushNag(true);
+  } catch (e) { toast(e.message); }
+  setState("idle");
+}
+
+/* typing instead */
+function openType(msg) {
+  $("typeBox").hidden = false; $("typeIt").hidden = true;
+  if (msg) toast(msg);
+  $("typeText").focus();
+}
+$("typeIt").onclick = () => openType();
+$("typeCancel").onclick = () => { $("typeBox").hidden = true; $("typeIt").hidden = false; };
+$("typeBox").onsubmit = async e => {
+  e.preventDefault();
+  const v = $("typeText").value;
+  $("typeText").value = ""; $("typeBox").hidden = true; $("typeIt").hidden = false;
+  await sortText(v);
+};
+
+/* ---------- toast with undo ---------- */
+let toastTimer = null;
+function toast(text, undoIds) {
+  $("toastText").textContent = text; $("toast").hidden = false;
+  const u = $("toastUndo"); u.hidden = !undoIds;
+  u.onclick = async () => {
+    $("toast").hidden = true;
+    TASKS = (await api("tasks", { op: "delete", ids: undoIds })).tasks; render();
+  };
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => ($("toast").hidden = true), undoIds ? 7000 : 4000);
+}
+
+/* ---------- edit sheet ---------- */
+let editing = null;
+const pad = n => String(n).padStart(2, "0");
+function openEdit(t) {
+  editing = t;
+  $("eTitle").value = t.title;
+  if (t.at) { const d = new Date(t.at); $("eDate").value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; $("eTime").value = `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+  else { $("eDate").value = ""; $("eTime").value = ""; }
+  $("eRepeat").value = t.repeat || "";
+  $("editDlg").showModal();
+}
+$("eNoTime").onclick = () => { $("eDate").value = ""; $("eTime").value = ""; $("eRepeat").value = ""; };
+$("eDelete").onclick = async () => {
+  $("editDlg").close();
+  TASKS = (await api("tasks", { op: "delete", id: editing.id })).tasks; render();
+  toast("Deleted");
+};
+$("editDlg").addEventListener("close", async () => {
+  if ($("editDlg").returnValue !== "save" || !editing) return;
+  let at = null;
+  const dv = $("eDate").value, tv = $("eTime").value;
+  if (dv || tv) {
+    const base = dv ? new Date(dv + "T00:00") : new Date();
+    const [h, m] = (tv || "09:00").split(":").map(Number);
+    base.setHours(h, m, 0, 0);
+    if (!dv && base.getTime() < Date.now()) base.setDate(base.getDate() + 1);
+    at = base.getTime();
+  }
+  try {
+    TASKS = (await api("tasks", { op: "edit", id: editing.id, title: $("eTitle").value, at, repeat: $("eRepeat").value || null })).tasks;
+    render();
+    if (at) pushNag(true);
+  } catch (e) { toast(e.message); }
+});
+
+/* ---------- notifications ---------- */
+const isiOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const pushPossible = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+function pushNag(force) {
+  const need = !CFG?.me?.hasPush || (pushPossible && Notification.permission !== "granted");
+  const hasTimed = TASKS.some(t => t.at && !t.done);
+  $("pushNag").hidden = !(need && (hasTimed || force));
+}
+
+async function turnOnPush() {
+  if (isiOS && !standalone) { toast("On iPhone, add Nokout to your Home Screen first (Share → Add to Home Screen)."); return false; }
+  if (!pushPossible) { toast("This browser can't do notifications."); return false; }
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") { toast("Notifications are blocked. Allow them in settings for this site."); return false; }
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(CFG.vapid) });
+  const d = await api("me", { sub: sub.toJSON() });
+  CFG.me = d.me; pushNag(); updatePushState();
+  toast("Notifications are on");
+  return true;
+}
+function b64(s) { const p = "=".repeat((4 - (s.length % 4)) % 4), raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, c => c.charCodeAt(0)); }
+$("nagOn").onclick = () => turnOnPush().catch(e => toast(e.message));
+
+/* ---------- settings ---------- */
+function updatePushState() {
+  const on = CFG.me.hasPush && pushPossible && Notification.permission === "granted";
+  $("pushState").textContent = on ? "On for this phone." : "Off for this phone.";
+  $("pushOn").hidden = on;
+  $("iosHint").hidden = !(isiOS && !standalone);
+}
+$("openSettings").onclick = () => {
+  const me = CFG.me;
+  $("sName").value = me.name;
+  $("textGroup").hidden = !CFG.textsReady;
+  $("sPhone").value = me.phone || ""; $("sTexts").checked = me.texts;
+  $("sMornOn").checked = !!me.morning; $("sMorning").value = me.morning || "07:30";
+  for (const r of document.querySelectorAll('input[name="tone"]')) r.checked = r.value === me.tone;
+  $("sErr").textContent = "";
+  $("aboutLine").textContent = CFG.ai ? "Sorting: smart (AI)." : "Sorting: built-in.";
+  updatePushState();
+  $("setDlg").showModal();
+};
+$("pushOn").onclick = () => turnOnPush().catch(e => toast(e.message));
+$("testBtn").onclick = async () => {
+  try { const d = await api("test", {}); toast(d.pushed ? "Test sent. Check your notifications." : "No notifications set up on this phone yet."); }
+  catch (e) { toast(e.message); }
+};
+$("signOut").onclick = () => { if (confirmSignOut()) signOut(); };
+function confirmSignOut() { return window.confirm("Sign out of Nokout on this phone? Your list stays saved."); }
+$("setForm").addEventListener("submit", async e => {
+  if (e.submitter?.value !== "save") return;
+  e.preventDefault();
+  const tone = document.querySelector('input[name="tone"]:checked')?.value;
+  const body = { name: $("sName").value, morning: $("sMornOn").checked ? $("sMorning").value : null, tone };
+  if (CFG.textsReady) { body.phone = $("sPhone").value; body.texts = $("sTexts").checked; }
+  try { const d = await api("me", body); CFG.me = d.me; $("setDlg").close(); toast("Saved"); }
+  catch (err) { $("sErr").textContent = err.message; }
+});
+
+/* refresh when coming back to the app, or when a notification button was used */
+document.addEventListener("visibilitychange", () => { if (!document.hidden && KEY && CFG) loadTasks().catch(() => {}); });
+navigator.serviceWorker?.addEventListener("message", e => { if (e.data?.type === "refresh") loadTasks().catch(() => {}); });
+
+boot();

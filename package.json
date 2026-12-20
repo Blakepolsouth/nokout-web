@@ -1,0 +1,11 @@
+{
+  "name": "nokout-web",
+  "private": true,
+  "type": "module",
+  "description": "Nokout: tap one button, say what's on your mind, get a sorted to-do list with reminders.",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0",
+    "web-push": "^3.6.7"
+  },
+  "engines": { "node": ">=20" }
+}
