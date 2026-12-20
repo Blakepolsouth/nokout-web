@@ -25,6 +25,7 @@
   <h1 class="mark">Nokout</h1>
   <p class="tagline">Say it. Forget it. Get it done.</p>
   <p class="lede">Tap the button and say everything on your mind. It becomes a to-do list, and you get reminded when it's time.</p>
+  <button class="btn get-app" type="button" data-get-app hidden>Get the app</button>
   <form id="joinForm" class="card form">
     <label>Your name <input id="jName" autocomplete="given-name" maxlength="40" required></label>
     <label>Clearance code <input id="jCode" autocomplete="off" autocapitalize="none" required></label>
@@ -62,6 +63,11 @@
       <button class="btn solid" type="submit">Sort it</button>
     </div>
   </form>
+
+  <div class="get-app-bar card" id="getAppBar" hidden>
+    <p>Put Nokout on your home screen. It opens like an app and can send you reminders.</p>
+    <button class="btn solid" type="button" data-get-app>Get the app</button>
+  </div>
 
   <div class="push-nag card" id="pushNag" hidden>
     <p>Reminders need notifications turned on for this phone.</p>
@@ -106,6 +112,31 @@
       <button class="btn" value="cancel" formnovalidate>Cancel</button>
       <button class="btn solid" id="eSave" value="save">Save</button>
     </div>
+  </form>
+</dialog>
+
+<!-- Get the app (iPhone and other browsers that can't install with one tap) -->
+<dialog id="installDlg" class="sheet">
+  <form method="dialog" class="form">
+    <h2>Get the app</h2>
+    <div id="iosSteps">
+      <ol class="steps">
+        <li>Make sure you're in <b>Safari</b>.</li>
+        <li>Tap the <b>Share</b> button
+          <svg class="inl" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share icon" role="img"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+          at the bottom of the screen.</li>
+        <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+        <li>Open Nokout from the new icon on your home screen.</li>
+      </ol>
+    </div>
+    <div id="otherSteps" hidden>
+      <ol class="steps">
+        <li>Open your browser's menu (<b>⋮</b> or <b>⋯</b>).</li>
+        <li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>
+        <li>Open Nokout from the new icon.</li>
+      </ol>
+    </div>
+    <div class="row-btns"><button class="btn solid" value="ok">Got it</button></div>
   </form>
 </dialog>
 

@@ -391,6 +391,28 @@ function setTheme(t) {
 for (const r of document.querySelectorAll('input[name="theme"]')) r.addEventListener("change", () => setTheme(r.value));
 if (document.documentElement.dataset.theme) setTheme(document.documentElement.dataset.theme);
 
+/* ---------- get the app (add to home screen) ---------- */
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; showGetApp(); });
+window.addEventListener("appinstalled", () => { installEvt = null; showGetApp(); toast("Nokout is on your home screen"); });
+function showGetApp() {
+  const show = !standalone;
+  document.querySelectorAll("[data-get-app]").forEach(b => (b.closest("#getAppBar") ? null : (b.hidden = !show)));
+  $("getAppBar").hidden = !show;
+}
+async function getApp() {
+  if (installEvt) {                       // Android / Chrome / Edge: the real install prompt
+    installEvt.prompt();
+    const r = await installEvt.userChoice.catch(() => null);
+    installEvt = null;
+    if (r && r.outcome === "accepted") return;
+  }
+  $("iosSteps").hidden = !isiOS; $("otherSteps").hidden = isiOS;
+  $("installDlg").showModal();
+}
+document.querySelectorAll("[data-get-app]").forEach(b => (b.onclick = getApp));
+showGetApp();
+
 /* refresh when coming back to the app, or when a notification button was used */
 document.addEventListener("visibilitychange", () => { if (!document.hidden && KEY && CFG) loadTasks().catch(() => {}); });
 navigator.serviceWorker?.addEventListener("message", e => { if (e.data?.type === "refresh") loadTasks().catch(() => {}); });

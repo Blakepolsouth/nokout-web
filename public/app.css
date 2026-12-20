@@ -203,3 +203,11 @@ label.check, .seg label { font-family: var(--body); font-size: 15px; letter-spac
 .mark.small { font-size: 36px; }
 .talk-word { font-size: 30px; letter-spacing: .08em; }
 .tagline { margin: 10px 0 0; font: 400 22px/1.1 var(--label); letter-spacing: .08em; text-transform: uppercase; color: var(--brass); }
+
+/* Get the app */
+.get-app { margin: 0 0 18px; width: 100%; }
+.get-app-bar { padding: 14px 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 14px 0 0; border-color: rgba(212, 176, 106, .45); }
+.get-app-bar p { margin: 0; flex: 1 1 200px; }
+.steps { margin: 0; padding-left: 22px; display: grid; gap: 12px; font-size: 16px; }
+.steps b { color: var(--brass); font-weight: 600; }
+.inl { vertical-align: -4px; color: var(--brass); }
