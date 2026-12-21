@@ -1,4 +1,5 @@
-// Runs every minute: early warnings for A and B to-dos, reminders that are due, and each person's morning rundown.
+// Runs every minute: early warnings for A and B to-dos, reminders that are due, follow-up nudges until handled,
+// and each person's morning rundown.
 import { people, getTasks, saveTasks, savePerson, pushTo, textTo, tzOf, nextRepeat, nudge } from "../lib/core.mjs";
 import { partsAt, sameDay } from "../lib/when.mjs";
 
@@ -6,9 +7,10 @@ export const config = { schedule: "* * * * *" };
 
 const fmtTime = (ms, tz) => new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(ms);
 const gradeOf = t => t.grade || "B";
+const FOLLOW = { A: [15, 3], B: [30, 2] };   // [minutes apart, how many]
 
 export async function runTick(now = Date.now()) {
-  const out = { early: 0, reminders: 0, texts: 0, mornings: 0 };
+  const out = { early: 0, reminders: 0, nudges: 0, texts: 0, mornings: 0 };
   for (const p of await people()) {
     const tz = tzOf(p), defEarly = (p.early ?? 15) * 60e3;
     let list = await getTasks(p.id), changed = false;
@@ -31,7 +33,30 @@ export async function runTick(now = Date.now()) {
         t.warned = t.at; changed = true;
       }
 
-      // 2. the reminder itself (up to 30 min late after a hiccup; older ones are skipped, not spammed)
+      // 2. follow-ups after the reminder, until it's handled: A every 15 min ×3, B every 30 min ×2, C none
+      if (t.sent === t.at && t.at <= now) {
+        const plan = p.nudges === false ? null : FOLLOW[g];
+        if (plan) {
+          if (t.nudgeFor !== t.at) { t.nudgeFor = t.at; t.nudged = 0; changed = true; }
+          const [every, max] = plan;
+          if (t.nudged < max) {
+            const due = t.at + (t.nudged + 1) * every * 60e3;
+            if (now >= due) {
+              t.nudged++; changed = true;
+              if (now - due <= 20 * 60e3) {   // after an outage, skip stale ones instead of sending a burst
+                const last = t.nudged === max;
+                await pushTo(p, { title: `🔁 ${g} · ${t.title}`, body: last ? "Still open. Last nudge." : `Still open. Nudge ${t.nudged} of ${max}.`,
+                  tag: "t-" + t.id, task: t.id, u: p.id, k: p.actKey, stay: g === "A",
+                  alert: { kind: "due", id: t.id, title: t.title, grade: g, at: t.at, line: "Still open." } });
+                out.nudges++;
+              }
+            }
+          }
+        }
+        continue;
+      }
+
+      // 3. the reminder itself (up to 30 min late after a hiccup; older ones are skipped, not spammed)
       if (t.sent === t.at || t.at > now) continue;
       if (now - t.at <= 30 * 60e3) {
         const line = nudge(p, now);
@@ -44,7 +69,7 @@ export async function runTick(now = Date.now()) {
       if (t.repeat) { let n = nextRepeat(t, tz); while (n && n <= now) n = nextRepeat({ ...t, at: n }, tz); if (n) { t.at = n; t.sent = null; t.warned = null; } }
     }
 
-    // 3. morning rundown, A's first
+    // 4. morning rundown, A's first
     if (p.morning) {
       const lp = partsAt(now, tz), [mh, mm] = p.morning.split(":").map(Number);
       const key = `${lp.y}-${lp.m}-${lp.d}`;

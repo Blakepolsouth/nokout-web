@@ -32,6 +32,8 @@ Notification keys are created automatically the first time.
 - `test/` local tests (`node test/basic.test.mjs`)
 
 ## A / B / C grades
+If a reminder isn't marked Handled, A's get 3 follow-up nudges 15 minutes apart and B's get 2 nudges 30 minutes apart (switch off in Settings).
+
 Every to-do gets a grade from how you say it: **A** must, **B** should (the default), **C** could.
 Tap the letter on a to-do to change it. A's sort to the top of Today and Anytime.
 - **A and B:** a heads-up before they're due (15 min by default, set in Settings), then the reminder. Texts for both if texts are on.

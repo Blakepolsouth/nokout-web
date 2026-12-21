@@ -486,6 +486,7 @@ $("openSettings").onclick = () => {
   $("sPhone").value = me.phone || ""; $("sTexts").checked = me.texts;
   $("sEarly").value = String(me.early ?? 15);
   $("sHouse").value = me.house || "";
+  $("sNudges").checked = me.nudges !== false;
   $("sMornOn").checked = !!me.morning; $("sMorning").value = me.morning || "07:30";
   for (const r of document.querySelectorAll('input[name="tone"]')) r.checked = r.value === me.tone;
   for (const r of document.querySelectorAll('input[name="theme"]')) r.checked = r.value === (document.documentElement.dataset.theme || "olive");
@@ -505,7 +506,7 @@ $("setForm").addEventListener("submit", async e => {
   if (e.submitter?.value !== "save") return;
   e.preventDefault();
   const tone = document.querySelector('input[name="tone"]:checked')?.value;
-  const body = { name: $("sName").value, house: $("sHouse").value, early: +$("sEarly").value, morning: $("sMornOn").checked ? $("sMorning").value : null, tone };
+  const body = { name: $("sName").value, house: $("sHouse").value, nudges: $("sNudges").checked, early: +$("sEarly").value, morning: $("sMornOn").checked ? $("sMorning").value : null, tone };
   if (CFG.textsReady) { body.phone = $("sPhone").value; body.texts = $("sTexts").checked; }
   try { const d = await api("me", body); CFG.me = d.me; $("setDlg").close(); toast("Saved"); loadTasks().catch(() => {}); }
   catch (err) { $("sErr").textContent = err.message; }

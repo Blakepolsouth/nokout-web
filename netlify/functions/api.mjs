@@ -67,6 +67,7 @@ async function setMe(p, b) {
       }
     }
   }
+  if ("nudges" in b) p.nudges = !!b.nudges;
   if ("early" in b) p.early = [0, 5, 10, 15, 30, 60].includes(+b.early) ? +b.early : 15;
   if ("morning" in b) p.morning = b.morning && /^\d{2}:\d{2}$/.test(b.morning) ? b.morning : null;
   if ("phone" in b) {
