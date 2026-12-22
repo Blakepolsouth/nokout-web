@@ -12,6 +12,8 @@ const PATTERNS = [
   new RegExp(`\\b(?:and\\s+)?(?:we|i)(?:(?:\\s+are|'re|\\s+am|'m)\\s+out\\s+of|\\s+ran\\s+out\\s+of|\\s+need(?:\\s+to\\s+get)?|\\s+gotta\\s+get)\\s+(.+?)\\s+(?:on|for|to)\\s+${OWN}${LIST_WORD}\\s+list\\b`, "i"),
   // for / on the grocery list: milk, eggs   |   grocery list: milk, eggs
   new RegExp(`\\b(?:and\\s+)?(?:(?:for|on|to)\\s+)?${OWN}${LIST_WORD}\\s+list\\s*(?:[:,-]|\\s+add\\b|\\s+we\\s+need\\b|\\s+needs\\b)?\\s+(.+)$`, "i"),
+  // no verb, the whole thing is just items: "melatonin to grocery list", "batteries on the Target list"
+  new RegExp(`^\\s*(?:(?:and|also|then|so|um+|uh+|okay|ok|oh|plus)[,\\s]+)*(?!.*\\b(?:remind|call|text|email|pay|meet|appointment)\\b)(.+?)\\s+(?:to|on|onto|for|in|into)\\s+${OWN}${LIST_WORD}\\s+list\\s*[.!]?\\s*$`, "i"),
 ];
 
 /* Store talk without the word "list": "I need to get mayo at the grocery store", "grab milk from Publix",
@@ -65,6 +67,11 @@ export function pullLists(text) {
         const third = re === PATTERNS[2];
         const name = third ? m[1] : m[2], things = third ? m[2] : m[1];
         if (NOT_LIST.test(name.trim())) continue;
+        if (TIMEY.test(things) || /\b(?:remind|check|look\s+at|review|update|make|finish|send|share)\b/i.test(s.slice(0, m.index + 1) + things)) {
+          // "remind me to check the grocery list at 5" is a to-do about the list, not items for it
+          if (re !== PATTERNS[0] && re !== PATTERNS[1]) continue;
+          if (TIMEY.test(things)) continue;
+        }
         const items = splitThings(things);
         if (!items.length) continue;
         adds.push({ list: listName(name), items });
