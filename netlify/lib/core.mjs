@@ -38,10 +38,10 @@ export const saveTasks = (id, list) => store().setJSON("t/" + id, list.slice(-50
 export async function sortSpeech(text, now, tz) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (key) {
-    try { const r = await sortAI(text, now, tz, key); if (r && r.length) return { by: "ai", items: r }; }
+    try { const r = await sortAI(text, now, tz, key); if (r && (r.items.length || r.lists.length)) return { by: "ai", ...r }; }
     catch (e) { console.log("AI sort failed, using built-in:", e.message); }
   }
-  return { by: "basic", items: sortBasic(text, now, tz) };
+  return { by: "basic", items: sortBasic(text, now, tz), lists: [] };
 }
 
 async function sortAI(text, now, tz, key) {
@@ -49,9 +49,10 @@ async function sortAI(text, now, tz, key) {
   const pad = n => String(n).padStart(2, "0");
   const nowLocal = `${p.y}-${pad(p.m)}-${pad(p.d)} ${pad(p.h)}:${pad(p.mi)} (${wd})`;
   const system = `You turn a person's spoken brain-dump into a clean to-do list. Right now it is ${nowLocal} where they are.
-Return ONLY JSON: {"tasks":[{"title":"...","when":"YYYY-MM-DDTHH:MM" or null,"repeat":null|"daily"|"weekdays"|"weekly","grade":"A"|"B"|"C","early":null or minutes}]}
+Return ONLY JSON: {"tasks":[{"title":"...","when":"YYYY-MM-DDTHH:MM" or null,"repeat":null|"daily"|"weekdays"|"weekly","grade":"A"|"B"|"C","early":null or minutes}],"lists":[{"list":"Grocery","items":["Milk","Eggs"]}]}
 Rules:
-- One task per separate thing to do. Keep lists of items to buy in one task ("Buy milk, eggs and bread").
+- Things to buy or bring with no time attached go in "lists", not tasks: "we're low on milk", "need mayo from the store", "toothpaste for the grocery list", "napkins for the wedding". List name: the list or store they name ("Walmart", "Home Depot", "Wedding", "Beach Trip"); any grocery store or groceries/food → "Grocery". If they give a time or day ("pick up my prescription at CVS at 3"), it's a task instead.
+- One task per separate thing to do.
 - Title: short, starts with a verb, no filler ("I need to", "um", "remind me to"), keep names and details. Don't add anything they didn't say.
 - "when" is their local time for the reminder. Only set it if they gave a time or day. A day with no time → 09:00. "tonight" → 20:00, "this afternoon" → 15:00, "this evening" → 18:00, "in 20 minutes" → now + 20 min. A bare hour 1-6 with no am/pm means pm. Never set a time in the past.
 - "every day/morning" → repeat "daily", "weekdays" → "weekdays", "every Monday" → "weekly" with "when" on the next Monday.
@@ -74,12 +75,16 @@ Rules:
   const d = await r.json();
   const out = (d.content || []).map(c => c.text || "").join("");
   const j = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
-  return (j.tasks || []).filter(t => t && t.title).map(t => {
+  const lists = (Array.isArray(j.lists) ? j.lists : []).filter(l => l && l.list && Array.isArray(l.items) && l.items.length)
+    .map(l => ({ list: String(l.list).slice(0, 30), items: l.items.map(x => String(x).trim().slice(0, 80)).filter(Boolean).map(x => x.charAt(0).toUpperCase() + x.slice(1)) }))
+    .filter(l => l.items.length);
+  const items = (j.tasks || []).filter(t => t && t.title).map(t => {
     let local = null;
     const m = String(t.when || "").match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
     if (m) local = { y: +m[1], m: +m[2], d: +m[3], h: +m[4], mi: +m[5] };
     return { title: String(t.title).slice(0, 200), local, repeat: ["daily", "weekdays", "weekly"].includes(t.repeat) ? t.repeat : null, grade: GRADES.includes(t.grade) ? t.grade : "B", early: earlyOk(t.early) };
   });
+  return { items, lists };
 }
 
 export const GRADES = ["A", "B", "C"];

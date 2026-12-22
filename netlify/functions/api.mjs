@@ -92,15 +92,16 @@ async function sort(p, { text, tz }) {
   const zone = tzOf(p), now = Date.now();
   // anything for a shared list ("add milk to the grocery list") comes out first
   const { rest, adds } = pullLists(text);
-  const L = await addToLists(p, adds);
   let by = "basic", added = [];
   const list = await getTasks(p.id);
   if (rest) {
     const r = await sortSpeech(rest, now, zone);
     by = r.by; added = r.items.map(i => makeTask(i, zone, now));
+    for (const l of r.lists || []) adds.push({ list: listName(l.list), items: l.items });   // the smart sorter spotted list items too
     list.push(...added);
     await saveTasks(p.id, list);
   }
+  const L = await addToLists(p, adds);
   return json({ by, added, tasks: list, listAdds: L.added, lists: L.lists });
 }
 
