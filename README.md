@@ -18,8 +18,8 @@ Runs on Netlify. Works as an app on iPhone and Android (Add to Home Screen).
 | Name | Needed? | What it is |
 |---|---|---|
 | `ACCESS_CODE` | Yes | The clearance code people type to join (not case-sensitive). |
-| `ANTHROPIC_API_KEY` | Recommended | Smarter sorting with Claude. Without it, the built-in sorter is used. |
-| `OPENAI_API_KEY` | Optional | Turns recordings into text on the server. More reliable on iPhone than the browser's own speech. |
+| `OPENAI_API_KEY` | Recommended | Turns recordings into text (needed for voice on iPhone home-screen apps) **and** runs the smart sorter. |
+| `ANTHROPIC_API_KEY` | Optional | Runs the smart sorter with Claude instead of OpenAI. Without either key, the built-in sorter is used. |
 | `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_FROM` | Optional | Text messages. `TWILIO_FROM` is your Twilio number like +12295550123. |
 
 Notification keys are created automatically the first time.

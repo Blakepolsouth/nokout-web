@@ -34,17 +34,18 @@ export const publicPerson = p => ({ id: p.id, name: p.name, tz: tzOf(p), hasPush
 export const getTasks = async id => (await store().get("t/" + id, { type: "json" })) || [];
 export const saveTasks = (id, list) => store().setJSON("t/" + id, list.slice(-500));
 
-/* Turn what someone said into to-dos. Uses Claude when ANTHROPIC_API_KEY is set, otherwise the built-in sorter. */
+/* Turn what someone said into to-dos and list items. Uses Claude if ANTHROPIC_API_KEY is set, else OpenAI if
+   OPENAI_API_KEY is set (the same key that turns voice into words), else the built-in sorter. */
+export const aiReady = () => !!(process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY);
 export async function sortSpeech(text, now, tz) {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (key) {
-    try { const r = await sortAI(text, now, tz, key); if (r && (r.items.length || r.lists.length)) return { by: "ai", ...r }; }
+  if (aiReady()) {
+    try { const r = await sortAI(text, now, tz); if (r && (r.items.length || r.lists.length)) return { by: "ai", ...r }; }
     catch (e) { console.log("AI sort failed, using built-in:", e.message); }
   }
   return { by: "basic", items: sortBasic(text, now, tz), lists: [] };
 }
 
-async function sortAI(text, now, tz, key) {
+async function sortAI(text, now, tz) {
   const p = partsAt(now, tz), wd = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][p.wd];
   const pad = n => String(n).padStart(2, "0");
   const nowLocal = `${p.y}-${pad(p.m)}-${pad(p.d)} ${pad(p.h)}:${pad(p.mi)} (${wd})`;
@@ -59,21 +60,7 @@ Rules:
 - "grade": A = must do (bills, deadlines, appointments, health, kids, anything they stress as important or have to), B = should do (the normal default), C = nice to do (maybe, someday, whenever, no rush).
 - "early": only if they ask for a heads-up before it ("remind me 15 minutes before" → 15, "an hour before" → 60, "the day before" → 1440). Otherwise null. Don't put that phrase in the title.
 - If it isn't a to-do at all (small talk), return {"tasks":[]}.`;
-  // Fast, cheap model first; falls back to an older name if the account doesn't have it.
-  const models = [process.env.AI_MODEL, "claude-haiku-5-5", "claude-haiku-4-5"].filter(Boolean);
-  let r;
-  for (const model of models) {
-    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 12000);
-    r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST", signal: ctl.signal,
-      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model, max_tokens: 1200, system, messages: [{ role: "user", content: text.slice(0, 4000) }] }),
-    }).finally(() => clearTimeout(timer));
-    if (r.status !== 404 && r.status !== 400) break;
-  }
-  if (!r.ok) throw new Error("AI " + r.status + " " + (await r.text()).slice(0, 200));
-  const d = await r.json();
-  const out = (d.content || []).map(c => c.text || "").join("");
+  const out = process.env.ANTHROPIC_API_KEY ? await askClaude(system, text) : await askOpenAI(system, text);
   const j = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
   const lists = (Array.isArray(j.lists) ? j.lists : []).filter(l => l && l.list && Array.isArray(l.items) && l.items.length)
     .map(l => ({ list: String(l.list).slice(0, 30), items: l.items.map(x => String(x).trim().slice(0, 80)).filter(Boolean).map(x => x.charAt(0).toUpperCase() + x.slice(1)) }))
@@ -85,6 +72,33 @@ Rules:
     return { title: String(t.title).slice(0, 200), local, repeat: ["daily", "weekdays", "weekly"].includes(t.repeat) ? t.repeat : null, grade: GRADES.includes(t.grade) ? t.grade : "B", early: earlyOk(t.early) };
   });
   return { items, lists };
+}
+
+/* Fast, cheap model first; falls back to another name if the account doesn't have it. */
+async function tryModels(models, call) {
+  let r;
+  for (const model of models.filter(Boolean)) {
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 12000);
+    r = await call(model, ctl.signal).finally(() => clearTimeout(timer));
+    if (r.status !== 404 && r.status !== 400) break;
+  }
+  if (!r.ok) throw new Error("AI " + r.status + " " + (await r.text()).slice(0, 200));
+  return r.json();
+}
+async function askClaude(system, text) {
+  const d = await tryModels([process.env.AI_MODEL, "claude-haiku-5-5", "claude-haiku-4-5"], (model, signal) =>
+    fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal,
+      headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model, max_tokens: 1200, system, messages: [{ role: "user", content: text.slice(0, 4000) }] }) }));
+  return (d.content || []).map(c => c.text || "").join("");
+}
+async function askOpenAI(system, text) {
+  const d = await tryModels([process.env.AI_MODEL, "gpt-4.1-mini", "gpt-4o-mini"], (model, signal) =>
+    fetch("https://api.openai.com/v1/chat/completions", { method: "POST", signal,
+      headers: { "content-type": "application/json", authorization: "Bearer " + process.env.OPENAI_API_KEY },
+      body: JSON.stringify({ model, temperature: 0, max_tokens: 1200, response_format: { type: "json_object" },
+        messages: [{ role: "system", content: system }, { role: "user", content: text.slice(0, 4000) }] }) }));
+  return d.choices?.[0]?.message?.content || "";
 }
 
 export const GRADES = ["A", "B", "C"];

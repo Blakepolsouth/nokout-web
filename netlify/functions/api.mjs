@@ -1,5 +1,5 @@
 // Everything the app talks to lives here: /api/join, /api/me, /api/tasks, /api/sort, /api/test, /api/act, /api/transcribe
-import { earlyOk, nextRepeat, gradeOk, json, newId, sameSecret, person, savePerson, publicPerson, tzOf, getTasks, saveTasks, sortSpeech, makeTask,
+import { aiReady, earlyOk, nextRepeat, gradeOk, json, newId, sameSecret, person, savePerson, publicPerson, tzOf, getTasks, saveTasks, sortSpeech, makeTask,
   vapidKeys, pushTo, textTo, textsReady, cleanPhone, store } from "../lib/core.mjs";
 import { validTz } from "../lib/when.mjs";
 import { pullLists, addToLists, getLists, saveLists, listName, cleanHouse } from "../lib/lists.mjs";
@@ -44,7 +44,7 @@ async function join({ code, name, tz }) {
 async function getMe(p) {
   const k = await vapidKeys();
   return json({ me: publicPerson(p), vapid: k.publicKey, textsReady: textsReady(),
-    ai: !!process.env.ANTHROPIC_API_KEY, transcribe: !!process.env.OPENAI_API_KEY });
+    ai: aiReady(), transcribe: !!process.env.OPENAI_API_KEY });
 }
 
 async function setMe(p, b) {
