@@ -365,6 +365,7 @@ async function start() {
   if (!useRecorder && (!SR || (isiOS && standalone))) { openType("Tap the mic on your keyboard and talk. Then tap Sort it."); return; }
   setState("listening");
   stopTimer = setTimeout(() => state === "listening" && stop(), 120000);  // 2 minute cap
+  startPauseWatch();
   if (useRecorder) return startRecorder();
   startSpeech();
 }
@@ -381,6 +382,7 @@ function startSpeech() {
       else interim += r[0].transcript;
     }
     showHeard((finalText + " " + interim).trim());
+    voiceAt();
   };
   rec.onerror = e => {
     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
@@ -419,6 +421,23 @@ function micHelp(name) {
 $("micRetry").onclick = () => { $("micDlg").close(); start(); };
 $("micType").onclick = () => { $("micDlg").close(); openType(); };
 
+/* Finish on its own after a pause (about 4 seconds of quiet once they've started talking), with a countdown. */
+const PAUSE_MS = 4000;
+let lastVoice = 0, heardVoice = false, pauseWatch = null;
+function voiceAt() { lastVoice = Date.now(); heardVoice = true; }
+function startPauseWatch() {
+  heardVoice = false; lastVoice = Date.now(); clearInterval(pauseWatch);
+  pauseWatch = setInterval(() => {
+    if (state !== "listening") { clearInterval(pauseWatch); return; }
+    if (store.get("nok-autostop") === "off" || !heardVoice) return;
+    const quiet = Date.now() - lastVoice;
+    if (quiet >= PAUSE_MS) { clearInterval(pauseWatch); stop(); return; }
+    $("hint").textContent = quiet >= PAUSE_MS - 2600
+      ? `Finishing in ${Math.ceil((PAUSE_MS - quiet) / 1000)}… keep talking to add more.`
+      : "Listening. Tap when you're done.";
+  }, 200);
+}
+
 function levelMeter(stream) {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)(), an = ctx.createAnalyser();
@@ -428,6 +447,7 @@ function levelMeter(stream) {
       if (state !== "listening") { ctx.close(); return; }
       an.getByteTimeDomainData(buf);
       let peak = 0; for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+      if (peak > 14) voiceAt();   // someone's talking
       $("ring").style.setProperty("--lvl", (1 + Math.min(peak / 128, 1) * .18).toFixed(3));
       meter = requestAnimationFrame(tick);
     };
@@ -436,6 +456,7 @@ function levelMeter(stream) {
 }
 
 async function stop() {
+  clearInterval(pauseWatch);
   clearTimeout(stopTimer);
   if (media) {
     const m = media; media = null;
@@ -607,6 +628,7 @@ $("openSettings").onclick = () => {
   $("sErr").textContent = "";
   $("aboutLine").textContent = CFG.ai ? "Sorting: smart (AI)." : "Sorting: built-in.";
   $("sSpeak").checked = store.get("nok-speak") !== "off";
+  $("sAutostop").checked = store.get("nok-autostop") !== "off";
   updatePushState();
   $("setDlg").showModal();
 };
@@ -622,6 +644,7 @@ $("setForm").addEventListener("submit", async e => {
   e.preventDefault();
   const tone = document.querySelector('input[name="tone"]:checked')?.value;
   store.set("nok-speak", $("sSpeak").checked ? null : "off");
+  store.set("nok-autostop", $("sAutostop").checked ? null : "off");
   const body = { name: $("sName").value, house: $("sHouse").value, nudges: $("sNudges").checked, early: +$("sEarly").value, morning: $("sMornOn").checked ? $("sMorning").value : null, tone };
   if (CFG.textsReady) { body.phone = $("sPhone").value; body.texts = $("sTexts").checked; }
   try { const d = await api("me", body); CFG.me = d.me; $("setDlg").close(); toast("Saved"); loadTasks().catch(() => {}); }
