@@ -325,3 +325,10 @@ label.check, .seg label { font-family: var(--body); font-size: 15px; letter-spac
 .tour-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .tour-dots i.on { background: var(--brass); width: 22px; border-radius: 4px; }
 .tour-foot .btn { min-width: 130px; }
+
+/* Bigger Talk button */
+.ring { width: min(64vw, 250px); }
+.talk-btn svg { width: 54px; height: 54px; }
+.talk-word { font-size: 38px; }
+.talk-btn { gap: 8px; box-shadow: 0 0 0 12px var(--well); }
+.ring::before { inset: -14px; }
