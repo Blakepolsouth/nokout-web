@@ -1,7 +1,8 @@
 // Everything the app talks to lives here: /api/join, /api/me, /api/tasks, /api/sort, /api/test, /api/act, /api/transcribe
-import { aiReady, earlyOk, nextRepeat, gradeOk, json, newId, sameSecret, person, savePerson, publicPerson, tzOf, getTasks, saveTasks, sortSpeech, makeTask,
+import { pickStash, aiReady, earlyOk, nextRepeat, gradeOk, json, newId, sameSecret, person, savePerson, publicPerson, tzOf, getTasks, saveTasks, sortSpeech, makeTask,
   vapidKeys, pushTo, textTo, textsReady, cleanPhone, store } from "../lib/core.mjs";
 import { validTz } from "../lib/when.mjs";
+import { pullStash, addStash, getStash, saveStash, answer, isSecret } from "../lib/stash.mjs";
 import { pullLists, addToLists, getLists, saveLists, listName, cleanHouse } from "../lib/lists.mjs";
 
 export const config = { path: "/api/*" };
@@ -20,6 +21,7 @@ export default async (req) => {
       case "me": return req.method === "POST" ? setMe(p, body) : getMe(p);
       case "tasks": return req.method === "POST" ? editTasks(p, body) : json({ tasks: await getTasks(p.id) });
       case "sort": return sort(p, body);
+      case "stash": return req.method === "POST" ? editStash(p, body) : json({ stash: await getStash(p) });
       case "lists": return req.method === "POST" ? editLists(p, body) : json({ lists: await getLists(p) });
       case "test": return test(p);
       case "transcribe": return transcribe(req);
@@ -55,8 +57,13 @@ async function setMe(p, b) {
     const h = cleanHouse(b.house);
     if (h !== (p.house || "")) {
       // joining a household: bring my own lists along so nothing is lost
-      const mine = await getLists(p), oldHouse = p.house;
+      const mine = await getLists(p), myStash = await getStash(p), oldHouse = p.house;
       p.house = h || null;
+      if (!oldHouse && myStash.length) {
+        const theirs = await getStash(p);
+        for (const e of myStash) if (!theirs.some(x => x.item.toLowerCase() === e.item.toLowerCase())) theirs.push(e);
+        await saveStash(p, theirs);
+      }
       if (!oldHouse && Object.keys(mine).length) {
         const theirs = await getLists(p);
         for (const [n, L] of Object.entries(mine)) {
@@ -90,19 +97,45 @@ async function sort(p, { text, tz }) {
   if (!text) return json({ error: "I didn't catch anything. Try again." }, 400);
   if (tz && validTz(tz) && tz !== p.tz) { p.tz = tz; await savePerson(p); }
   const zone = tzOf(p), now = Date.now();
-  // anything for a shared list ("add milk to the grocery list") comes out first
-  const { rest, adds } = pullLists(text);
+  // 1. "where I put it" notes and "where'd I put it?" questions come out first
+  const st = pullStash(text);
+  let secret = st.secret;
+  // 2. then anything for a list ("add milk to the grocery list")
+  const { rest, adds } = pullLists(st.rest);
   let by = "basic", added = [];
+  const saves = [...st.saves], asks = [...st.asks];
   const list = await getTasks(p.id);
   if (rest) {
+    // 3. the rest is to-dos (the smart sorter may also spot list items, hiding spots or a question)
     const r = await sortSpeech(rest, now, zone);
     by = r.by; added = r.items.map(i => makeTask(i, zone, now));
-    for (const l of r.lists || []) adds.push({ list: listName(l.list), items: l.items });   // the smart sorter spotted list items too
+    for (const l of r.lists || []) adds.push({ list: listName(l.list), items: l.items });
+    for (const s of r.stash || []) { if (isSecret(s.item) || isSecret(s.place)) secret = true; else saves.push(s); }
+    if (r.ask && !asks.length) asks.push(r.ask);
+    // a question or a hiding spot isn't a to-do
+    if (asks.length || saves.length) added = added.filter(t => !/^where\b/i.test(t.title) && !saves.some(s => t.title.toLowerCase().includes(s.item.toLowerCase())));
     list.push(...added);
     await saveTasks(p.id, list);
   }
   const L = await addToLists(p, adds);
-  return json({ by, added, tasks: list, listAdds: L.added, lists: L.lists });
+  const S = await addStash(p, saves);
+  const answers = [];
+  for (const q of asks.slice(0, 3)) answers.push(await answer(p, q, pickStash));
+  return json({ by, added, tasks: list, listAdds: L.added, lists: L.lists, stashSaved: S.saved, stash: S.stash, answers, secret });
+}
+
+async function editStash(p, b) {
+  if (b.op === "ask") return json({ answer: await answer(p, String(b.q || "").slice(0, 80), pickStash) });
+  let list = await getStash(p);
+  if (b.op === "delete") list = list.filter(e => e.id !== b.id);
+  else if (b.op === "edit") {
+    const e = list.find(x => x.id === b.id); if (!e) return json({ error: "That one's gone." }, 404);
+    if (isSecret(b.item) || isSecret(b.place)) return json({ error: "Nokout doesn't keep passwords, PINs or combinations." }, 400);
+    if (b.place && b.place !== e.place) { e.history = [{ place: e.place, said: e.said, by: e.by, at: e.at }, ...(e.history || [])].slice(0, 5); e.place = String(b.place).slice(0, 160); e.said = "Changed by hand"; e.by = p.name; e.at = Date.now(); }
+    if (b.item) e.item = String(b.item).slice(0, 80);
+  } else return json({ error: "Unknown change." }, 400);
+  await saveStash(p, list);
+  return json({ stash: list });
 }
 
 async function editLists(p, b) {

@@ -44,3 +44,13 @@ Tap the letter on a to-do to change it. A's sort to the top of Today and Anytime
 Say "add milk and eggs to the grocery list", "grocery list: coffee, bread", or "we need chips on the grocery list".
 Items go on that list (one list per name; "groceries"/"shopping" all mean Grocery). Lists show under the Talk button.
 Lists are private, unless two people type the same **household name** in Settings: then they share every list.
+
+## Where'd I put it?
+Say where you put something ("I put the birth certificates in the top dresser drawer", "the spare key is under the blue pot",
+"we moved the Christmas lights to the attic"). Later ask "where'd I put the birth certificates?" The answer comes only from
+what was saved, with the exact words and date; if nothing was saved it says "You never told me." The AI may only pick among
+saved items, never write an answer. Moving something keeps where it used to be. Passwords, PINs, combinations and codes are
+refused. Shared by household name like lists. Answers are read out loud (switch off in Settings).
+
+## How it works
+A 4-card tour shows once after joining (Skip any time; reopen from Settings → How it works). First-use tips appear once.

@@ -42,7 +42,7 @@ export async function sortSpeech(text, now, tz) {
     try { const r = await sortAI(text, now, tz); if (r && (r.items.length || r.lists.length)) return { by: "ai", ...r }; }
     catch (e) { console.log("AI sort failed, using built-in:", e.message); }
   }
-  return { by: "basic", items: sortBasic(text, now, tz), lists: [] };
+  return { by: "basic", items: sortBasic(text, now, tz), lists: [], stash: [], ask: null };
 }
 
 async function sortAI(text, now, tz) {
@@ -50,8 +50,10 @@ async function sortAI(text, now, tz) {
   const pad = n => String(n).padStart(2, "0");
   const nowLocal = `${p.y}-${pad(p.m)}-${pad(p.d)} ${pad(p.h)}:${pad(p.mi)} (${wd})`;
   const system = `You turn a person's spoken brain-dump into a clean to-do list. Right now it is ${nowLocal} where they are.
-Return ONLY JSON: {"tasks":[{"title":"...","when":"YYYY-MM-DDTHH:MM" or null,"repeat":null|"daily"|"weekdays"|"weekly","grade":"A"|"B"|"C","early":null or minutes}],"lists":[{"list":"Grocery","items":["Milk","Eggs"]}]}
+Return ONLY JSON: {"tasks":[{"title":"...","when":"YYYY-MM-DDTHH:MM" or null,"repeat":null|"daily"|"weekdays"|"weekly","grade":"A"|"B"|"C","early":null or minutes}],"lists":[{"list":"Grocery","items":["Milk","Eggs"]}],"stash":[{"item":"Birth certificates","place":"in the top dresser drawer"}],"ask":null}
 Rules:
+- "stash": when they say where they put or keep something ("I put the birth certificates in the top dresser drawer", "the spare key's under the blue pot", "we moved the Christmas lights to the attic"). item = the thing, place = where, in their words. Never include passwords, PINs, combinations or codes.
+- "ask": if they ask where something is ("where'd I put my passport?"), put the thing they're looking for here ("passport") and nothing else. Never answer it yourself.
 - Things to buy or bring with no time attached go in "lists", not tasks: "we're low on milk", "need mayo from the store", "toothpaste for the grocery list", "napkins for the wedding". List name: the list or store they name ("Walmart", "Home Depot", "Wedding", "Beach Trip"); any grocery store or groceries/food → "Grocery". If they give a time or day ("pick up my prescription at CVS at 3"), it's a task instead.
 - One task per separate thing to do.
 - Title: short, starts with a verb, no filler ("I need to", "um", "remind me to"), keep names and details. Don't add anything they didn't say.
@@ -71,7 +73,20 @@ Rules:
     if (m) local = { y: +m[1], m: +m[2], d: +m[3], h: +m[4], mi: +m[5] };
     return { title: String(t.title).slice(0, 200), local, repeat: ["daily", "weekdays", "weekly"].includes(t.repeat) ? t.repeat : null, grade: GRADES.includes(t.grade) ? t.grade : "B", early: earlyOk(t.early) };
   });
-  return { items, lists };
+  const stash = (Array.isArray(j.stash) ? j.stash : []).filter(x => x && x.item && x.place)
+    .map(x => ({ item: String(x.item).slice(0, 80), place: String(x.place).slice(0, 160), said: text.slice(0, 300) }));
+  const ask = j.ask && typeof j.ask === "string" ? j.ask.slice(0, 80) : null;
+  return { items, lists, stash, ask };
+}
+
+/* "Where'd I put it?": the AI may only pick one of the saved things by id (or none). It never writes the answer. */
+export async function pickStash(query, entries) {
+  if (!aiReady() || !entries.length) return null;
+  const system = `You match a question to a saved item. Saved items (id: name):\n${entries.slice(-300).map(e => `${e.id}: ${e.item}`).join("\n")}\n` +
+    `Return ONLY JSON {"id":"<id>"} for the saved item that is clearly the same thing they're asking about (e.g. "passport" = "Passports"; "tax stuff" = "Tax papers"), or {"id":null} if none clearly is. Never guess.`;
+  const out = process.env.ANTHROPIC_API_KEY ? await askClaude(system, query) : await askOpenAI(system, query);
+  const j = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
+  return j && typeof j.id === "string" ? j.id : null;
 }
 
 /* Fast, cheap model first; falls back to another name if the account doesn't have it. */

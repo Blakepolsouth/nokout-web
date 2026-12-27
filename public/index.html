@@ -78,6 +78,16 @@
     <h2>Lists</h2>
     <div class="list-cards" id="listCards"></div>
   </section>
+  <section class="sec stash-sec" id="stashSec" hidden>
+    <h2>Where'd I put it?</h2>
+    <form class="stash-search" id="stashForm" role="search">
+      <label class="sr" for="stashQ">Search where you put things</label>
+      <input id="stashQ" type="search" autocomplete="off" placeholder="Birth certificates, spare key…">
+      <button class="btn" type="submit">Find</button>
+    </form>
+    <ul class="stash-list" id="stashList"></ul>
+    <button class="link stash-more" id="stashMore" hidden></button>
+  </section>
   <div id="lists"></div>
   <p class="empty" id="empty" hidden>Nothing here yet. Tap the button and start talking.</p>
 </main>
@@ -203,6 +213,77 @@
   </div>
 </dialog>
 
+<!-- Answer to "where'd I put it?" -->
+<dialog id="ansDlg" class="sheet">
+  <div class="form ans">
+    <div class="list-head">
+      <span class="ans-kicker" id="ansKicker">Where'd I put it?</span>
+      <button class="icon-btn" type="button" id="ansClose" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <h2 id="ansItem">Birth certificates</h2>
+    <p class="ans-place" id="ansPlace">In the top dresser drawer</p>
+    <p class="ans-quote" id="ansQuote"></p>
+    <p class="note small" id="ansHistory" hidden></p>
+    <p class="note small" id="ansOthers" hidden></p>
+    <div class="row-btns">
+      <button class="btn" type="button" id="ansSpeak">Read it again</button>
+      <button class="btn solid" type="button" id="ansOk">Got it</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- One saved spot -->
+<dialog id="spotDlg" class="sheet">
+  <form method="dialog" class="form" id="spotForm">
+    <h2>Edit</h2>
+    <label>What <input id="spItem" maxlength="80" required></label>
+    <label>Where <input id="spPlace" maxlength="160" required></label>
+    <p class="note small" id="spWho"></p>
+    <div class="row-btns">
+      <button class="btn danger" type="button" id="spDelete">Delete</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn solid" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- How it works: shown once after joining, and from Settings -->
+<div class="tour" id="tour" hidden role="dialog" aria-modal="true" aria-label="How Nokout works">
+  <button class="link tour-skip" type="button" id="tourSkip">Skip</button>
+  <div class="tour-cards" id="tourCards">
+    <section class="tour-card">
+      <p class="tour-n">1 of 4</p>
+      <h2>Say it.</h2>
+      <p>Tap <b>Talk</b> and dump everything on your mind. Nokout splits it into to-dos, sets the times, and grades each one A, B or C.</p>
+      <p class="tour-try">“Call mom at 3, pay the power bill Friday, remind me an hour before.”</p>
+    </section>
+    <section class="tour-card">
+      <p class="tour-n">2 of 4</p>
+      <h2>Lists.</h2>
+      <p>Name the list and it's added. Say it any time; it all lands on the same list. Share lists at home by typing the same household name in Settings.</p>
+      <p class="tour-try">“Add milk and eggs to the grocery list.”</p>
+    </section>
+    <section class="tour-card">
+      <p class="tour-n">3 of 4</p>
+      <h2>Where'd I put it?</h2>
+      <p>Tell Nokout where you put things. Months later, ask. It answers only from what you told it, and never guesses. No passwords, PINs or combinations.</p>
+      <p class="tour-try">“I put the birth certificates in the top dresser drawer.”<br>“Where'd I put the birth certificates?”</p>
+    </section>
+    <section class="tour-card">
+      <p class="tour-n">4 of 4</p>
+      <h2>Get it done.</h2>
+      <p>You'll get a heads-up before, then the reminder. A's and B's keep nudging until you tap <b>Handled</b>. Can't talk? Tap “or type it.”</p>
+      <button class="btn solid tour-get" type="button" data-get-app>Get the app</button>
+    </section>
+  </div>
+  <div class="tour-foot">
+    <div class="tour-dots" id="tourDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <button class="btn solid" type="button" id="tourNext">Next</button>
+  </div>
+</div>
+
 <!-- One list -->
 <dialog id="listDlg" class="sheet">
   <div class="form">
@@ -292,6 +373,11 @@
     </div>
 
     <div class="group">
+      <h3>Where'd I put it?</h3>
+      <label class="check"><input type="checkbox" id="sSpeak"> Read answers out loud</label>
+    </div>
+
+    <div class="group">
       <h3>Reminder voice</h3>
       <div class="seg" role="radiogroup" aria-label="Reminder voice">
         <label><input type="radio" name="tone" value="friendly"> Friendly</label>
@@ -305,6 +391,7 @@
       <button type="button" class="btn" id="signOut">Sign out here</button>
       <button class="btn solid" value="save" id="sSave">Save</button>
     </div>
+    <button class="btn tour-open" type="button" id="tourOpen">How it works</button>
     <p class="note small" id="aboutLine"></p>
   </form>
 </dialog>

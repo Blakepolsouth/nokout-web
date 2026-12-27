@@ -291,3 +291,37 @@ label.check, .seg label { font-family: var(--body); font-size: 15px; letter-spac
 .lremove { flex: none; width: 44px; height: 44px; background: none; border: 0; color: var(--dim); cursor: pointer; display: grid; place-items: center; }
 .ladd { display: flex; gap: 8px; }
 .ladd input { flex: 1; }
+
+/* Where'd I put it? */
+.stash-sec h2 { padding-bottom: 10px; }
+.stash-search { display: flex; gap: 8px; margin-bottom: 8px; }
+.stash-search input { flex: 1; }
+.stash-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.stash-list li { border-bottom: 1px solid var(--line); }
+.spot { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 11px 2px; background: none; border: 0; text-align: left; cursor: pointer; }
+.spot b { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; }
+.spot span { grid-column: 1; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+.spot small { grid-column: 2; grid-row: 1 / span 2; align-self: center; font: 400 15px/1 var(--label); letter-spacing: .05em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+.spot-none { padding: 12px 2px; color: var(--dim); font-size: 15px; }
+.stash-more { margin-top: 6px; font-size: 14px; }
+.ans-kicker { font: 400 18px/1 var(--label); letter-spacing: .1em; text-transform: uppercase; color: var(--brass); }
+.ans h2 { font-size: 40px; line-height: 1; margin-top: 4px; overflow-wrap: anywhere; }
+.ans-place { margin: 0; font: 400 30px/1.1 var(--label); letter-spacing: .03em; text-transform: uppercase; color: var(--brass); overflow-wrap: anywhere; }
+.ans-quote { margin: 0; color: var(--text); font-size: 16px; font-style: italic; }
+.tour-open { justify-self: start; }
+
+/* How it works */
+.tour { position: fixed; inset: 0; z-index: 40; background: var(--ground); display: flex; flex-direction: column; padding: calc(18px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); }
+.tour-skip { align-self: flex-end; font-size: 16px; }
+.tour-cards { flex: 1; display: grid; align-content: center; max-width: 480px; width: 100%; margin: 0 auto; }
+.tour-card h2 { margin: 6px 0 14px; font: 400 clamp(56px, 18vw, 88px)/.9 var(--display); letter-spacing: .03em; text-transform: uppercase; color: var(--text); }
+.tour-card p { font-size: 18px; line-height: 1.5; margin: 0 0 16px; color: var(--muted); max-width: 34ch; }
+.tour-card b { color: var(--text); font-weight: 600; }
+.tour-n { font: 400 16px/1 var(--label) !important; letter-spacing: .12em; text-transform: uppercase; color: var(--brass) !important; margin: 0 !important; }
+.tour-try { color: var(--brass) !important; font-style: italic; border-left: 2px solid var(--brass); padding-left: 12px; }
+.tour-get { margin-top: 4px; }
+.tour-foot { display: flex; align-items: center; justify-content: space-between; max-width: 480px; width: 100%; margin: 0 auto; }
+.tour-dots { display: flex; gap: 8px; }
+.tour-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.tour-dots i.on { background: var(--brass); width: 22px; border-radius: 4px; }
+.tour-foot .btn { min-width: 130px; }

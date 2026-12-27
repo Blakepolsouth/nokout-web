@@ -41,6 +41,7 @@ function showJoin() {
       const d = await api("join", { name: $("jName").value, code: $("jCode").value, tz: TZ });
       KEY = d.key; store.set("nok-key", KEY);
       $("joinView").hidden = true; boot();
+      if (!store.get("nok-tour")) showTour();
     } catch (err) { $("jErr").textContent = err.message; }
   };
 }
@@ -49,9 +50,114 @@ function signOut() { KEY = null; store.set("nok-key", null); location.reload(); 
 
 /* ---------- list ---------- */
 async function loadTasks() {
-  const [t, l] = await Promise.all([api("tasks"), api("lists").catch(() => ({ lists: LISTS }))]);
-  TASKS = t.tasks; LISTS = l.lists || {}; render(); renderLists();
+  const [t, l, s] = await Promise.all([api("tasks"), api("lists").catch(() => ({ lists: LISTS })), api("stash").catch(() => ({ stash: STASH }))]);
+  TASKS = t.tasks; LISTS = l.lists || {}; STASH = s.stash || []; render(); renderLists(); renderStash();
 }
+
+/* ---------- where'd I put it? ---------- */
+let STASH = [], stashAll = false;
+const fmtDay = ms => new Date(ms).toLocaleDateString([], { month: "short", day: "numeric", year: new Date(ms).getFullYear() !== new Date().getFullYear() ? "numeric" : undefined });
+const sWords = s => String(s || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w.length > 1 && !["the", "my", "our", "a", "an"].includes(w)).map(w => w.replace(/(?:es|s)$/, ""));
+function renderStash() {
+  const q = sWords($("stashQ").value);
+  let rows = [...STASH].sort((a, b) => b.at - a.at);
+  if (q.length) rows = rows.filter(e => { const w = sWords(e.item + " " + e.place); return q.every(x => w.some(y => y.startsWith(x) || x.startsWith(y))); });
+  const show = q.length || stashAll ? rows : rows.slice(0, 4);
+  const ul = $("stashList"); ul.replaceChildren();
+  for (const e of show) {
+    const li = document.createElement("li");
+    const b = document.createElement("button"); b.className = "spot";
+    const it = document.createElement("b"); it.textContent = e.item;
+    const pl = document.createElement("span"); pl.textContent = e.place;
+    const who = document.createElement("small"); who.textContent = (e.by && e.by !== CFG?.me?.name ? e.by + " · " : "") + fmtDay(e.at);
+    b.append(it, pl, who); b.onclick = () => openSpot(e);
+    li.append(b); ul.append(li);
+  }
+  if (q.length && !rows.length) { const li = document.createElement("li"); li.className = "spot-none"; li.textContent = "Nothing saved by that name. Tap Find to search harder."; ul.append(li); }
+  $("stashMore").hidden = !!q.length || rows.length <= 4;
+  $("stashMore").textContent = stashAll ? "Show fewer" : `Show all ${rows.length}`;
+  $("stashSec").hidden = false;
+  if (!STASH.length) { const li = document.createElement("li"); li.className = "spot-none"; li.textContent = "Say where you put something: “I put the spare key in the junk drawer.”"; ul.append(li); }
+}
+$("stashQ").addEventListener("input", renderStash);
+$("stashMore").onclick = () => { stashAll = !stashAll; renderStash(); };
+$("stashForm").onsubmit = async e => {
+  e.preventDefault();
+  const q = $("stashQ").value.trim(); if (!q) return;
+  try { const d = await api("stash", { op: "ask", q }); showAnswer(d.answer); } catch (err) { toast(err.message); }
+};
+let editingSpot = null;
+function openSpot(e) {
+  editingSpot = e; $("spItem").value = e.item; $("spPlace").value = e.place;
+  $("spWho").textContent = `${e.by || "Saved"} · ${fmtDay(e.at)}${e.said && e.said !== "Changed by hand" ? ` · “${e.said}”` : ""}`;
+  $("spotDlg").showModal();
+}
+$("spotDlg").addEventListener("close", async () => {
+  if ($("spotDlg").returnValue !== "save" || !editingSpot) return;
+  try { STASH = (await api("stash", { op: "edit", id: editingSpot.id, item: $("spItem").value, place: $("spPlace").value })).stash; renderStash(); }
+  catch (err) { toast(err.message); }
+});
+$("spDelete").onclick = async () => {
+  $("spotDlg").close();
+  STASH = (await api("stash", { op: "delete", id: editingSpot.id })).stash; renderStash(); toast("Deleted");
+};
+
+/* The answer: only ever what was saved, in the words it was saved with. */
+let lastSpoken = "";
+function showAnswer(a) {
+  if (!a) return;
+  const q = a.query || "that";
+  const e = a.entry;
+  $("toast").hidden = true;
+  $("ansHistory").hidden = $("ansOthers").hidden = true;
+  if (!e) {
+    $("ansKicker").textContent = "Where'd I put it?";
+    $("ansItem").textContent = q.charAt(0).toUpperCase() + q.slice(1);
+    $("ansPlace").textContent = "You never told me.";
+    $("ansQuote").textContent = `I don't have anything saved for “${q}.” Next time you put it somewhere, just say so.`;
+    lastSpoken = `You never told me where the ${q} is.`;
+  } else {
+    $("ansKicker").textContent = a.maybe ? `Closest match for “${q}”` : "Where'd I put it?";
+    $("ansItem").textContent = e.item;
+    $("ansPlace").textContent = e.place.charAt(0).toUpperCase() + e.place.slice(1);
+    const who = e.by && e.by !== CFG?.me?.name ? e.by : "You";
+    $("ansQuote").textContent = e.said === "Changed by hand" ? `${who} updated this on ${fmtDay(e.at)}.` : `${who} said on ${fmtDay(e.at)}: “${e.said}”`;
+    if (e.history && e.history.length) { $("ansHistory").textContent = `Before that: ${e.history[0].place} (${fmtDay(e.history[0].at)}).`; $("ansHistory").hidden = false; }
+    if (a.others && a.others.length) { $("ansOthers").textContent = "Also saved: " + a.others.map(o => `${o.item} (${o.place})`).join(", "); $("ansOthers").hidden = false; }
+    lastSpoken = `${a.maybe ? "Closest match: " : ""}${e.item}: ${e.place}.`;
+  }
+  $("ansDlg").showModal();
+  speak(lastSpoken);
+}
+function speak(text) {
+  if (store.get("nok-speak") === "off" || !("speechSynthesis" in window) || !text) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1; speechSynthesis.speak(u); } catch {}
+}
+$("ansClose").onclick = $("ansOk").onclick = () => { $("ansDlg").close(); try { speechSynthesis.cancel(); } catch {} };
+$("ansSpeak").onclick = () => { const was = store.get("nok-speak"); store.set("nok-speak", null); speak(lastSpoken); store.set("nok-speak", was); };
+
+/* first time each feature is used: a one-line tip */
+function tipOnce(key, text) { if (store.get("nok-tip-" + key)) return null; store.set("nok-tip-" + key, "1"); return text; }
+
+/* ---------- how it works (4 cards) ---------- */
+let tourAt = 0;
+function showTour() { tourAt = 0; drawTour(); $("tour").hidden = false; }
+function drawTour() {
+  const cards = [...document.querySelectorAll(".tour-card")];
+  cards.forEach((c, i) => (c.hidden = i !== tourAt));
+  [...$("tourDots").children].forEach((d, i) => d.classList.toggle("on", i === tourAt));
+  $("tourNext").textContent = tourAt === cards.length - 1 ? "Let's go" : "Next";
+}
+function endTour() { $("tour").hidden = true; store.set("nok-tour", "1"); }
+$("tourNext").onclick = () => { if (tourAt >= 3) endTour(); else { tourAt++; drawTour(); } };
+$("tourSkip").onclick = endTour;
+$("tourOpen").onclick = () => { $("setDlg").close(); showTour(); };
+// swipe between cards
+(() => { let x0 = null;
+  $("tourCards").addEventListener("touchstart", e => (x0 = e.touches[0].clientX), { passive: true });
+  $("tourCards").addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (dx < -40 && tourAt < 3) { tourAt++; drawTour(); } else if (dx > 40 && tourAt > 0) { tourAt--; drawTour(); } });
+})();
 
 /* ---------- lists (grocery and friends) ---------- */
 let LISTS = {}, openList = null;
@@ -360,13 +466,21 @@ async function sortText(text) {
   try {
     const d = await api("sort", { text, tz: TZ });
     TASKS = d.tasks; render();
-    const n = d.added.length, la = d.listAdds || [];
+    const n = d.added.length, la = d.listAdds || [], ss = d.stashSaved || [], ans = d.answers || [];
     if (d.lists) { LISTS = d.lists; renderLists(); }
+    if (d.stash) { STASH = d.stash; renderStash(); }
     const parts = [];
     if (n) parts.push(`${n} ${n === 1 ? "to-do" : "to-dos"}`);
     const byList = {}; for (const a of la) byList[a.list] = (byList[a.list] || 0) + 1;
     for (const [l, c] of Object.entries(byList)) parts.push(`${c} to ${l}`);
-    toast(parts.length ? "Added " + parts.join(", ") : "Didn't find a to-do in that.", n ? d.added.map(t => t.id) : null);
+    for (const s of ss) parts.push(`${s.item} → ${s.place}`);
+    let msg = parts.length ? (ss.length && !n && !la.length ? "Saved: " : "Added ") + parts.join(", ") : "";
+    if (d.secret) msg = (msg ? msg + ". " : "") + "Nokout doesn't keep passwords, PINs or combinations. Use a password manager for those.";
+    const tip = (la.length && tipOnce("list", "Tip: tap a list card to check things off in the store.")) || (ss.length && tipOnce("stash", "Tip: later, just ask “where'd I put the " + ss[0].item.toLowerCase() + "?”"));
+    if (tip) msg = (msg ? msg + ". " : "") + tip;
+    if (msg) toast(msg, n ? d.added.map(t => t.id) : null);
+    else if (!ans.length) toast("Didn't find a to-do in that.");
+    if (ans.length) showAnswer(ans[0]);
     showHeard(text);   // leave what it heard on screen, so a miss is easy to spot
     if (n && d.added.some(t => t.at)) pushNag(true);
   } catch (e) { toast(e.message); }
@@ -492,6 +606,7 @@ $("openSettings").onclick = () => {
   for (const r of document.querySelectorAll('input[name="theme"]')) r.checked = r.value === (document.documentElement.dataset.theme || "olive");
   $("sErr").textContent = "";
   $("aboutLine").textContent = CFG.ai ? "Sorting: smart (AI)." : "Sorting: built-in.";
+  $("sSpeak").checked = store.get("nok-speak") !== "off";
   updatePushState();
   $("setDlg").showModal();
 };
@@ -506,6 +621,7 @@ $("setForm").addEventListener("submit", async e => {
   if (e.submitter?.value !== "save") return;
   e.preventDefault();
   const tone = document.querySelector('input[name="tone"]:checked')?.value;
+  store.set("nok-speak", $("sSpeak").checked ? null : "off");
   const body = { name: $("sName").value, house: $("sHouse").value, nudges: $("sNudges").checked, early: +$("sEarly").value, morning: $("sMornOn").checked ? $("sMorning").value : null, tone };
   if (CFG.textsReady) { body.phone = $("sPhone").value; body.texts = $("sTexts").checked; }
   try { const d = await api("me", body); CFG.me = d.me; $("setDlg").close(); toast("Saved"); loadTasks().catch(() => {}); }
