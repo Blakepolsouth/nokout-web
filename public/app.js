@@ -603,7 +603,7 @@ $("openSettings").onclick = () => {
   $("sNudges").checked = me.nudges !== false;
   $("sMornOn").checked = !!me.morning; $("sMorning").value = me.morning || "07:30";
   for (const r of document.querySelectorAll('input[name="tone"]')) r.checked = r.value === me.tone;
-  for (const r of document.querySelectorAll('input[name="theme"]')) r.checked = r.value === (document.documentElement.dataset.theme || "olive");
+  for (const r of document.querySelectorAll('input[name="theme"]')) r.checked = r.value === themePick();
   $("sErr").textContent = "";
   $("aboutLine").textContent = CFG.ai ? "Sorting: smart (AI)." : "Sorting: built-in.";
   $("sSpeak").checked = store.get("nok-speak") !== "off";
@@ -628,14 +628,18 @@ $("setForm").addEventListener("submit", async e => {
   catch (err) { $("sErr").textContent = err.message; }
 });
 
-/* Look: olive (dark) or khaki (light), kept on this phone */
-function setTheme(t) {
-  document.documentElement.dataset.theme = t;
-  store.set("nok-theme", t);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "khaki" ? "#E4DBC2" : "#1F241C");
+/* Look: match the phone, or pick dark (charcoal) / light (ivory); kept on this phone */
+const lightQ = matchMedia("(prefers-color-scheme: light)");
+const themePick = () => { let t = store.get("nok-theme") || "auto"; if (t === "khaki") t = "light"; if (t === "olive") t = "dark"; return t; };
+function applyTheme() {
+  const t = themePick(), r = t === "auto" ? (lightQ.matches ? "light" : "dark") : t;
+  document.documentElement.dataset.theme = r;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", r === "light" ? "#F6F3EC" : "#1C1D1F");
 }
+function setTheme(t) { store.set("nok-theme", t === "auto" ? null : t); applyTheme(); }
 for (const r of document.querySelectorAll('input[name="theme"]')) r.addEventListener("change", () => setTheme(r.value));
-if (document.documentElement.dataset.theme) setTheme(document.documentElement.dataset.theme);
+lightQ.addEventListener?.("change", applyTheme);
+applyTheme();
 
 /* ---------- get the app (add to home screen) ---------- */
 let installEvt = null;

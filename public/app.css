@@ -1,12 +1,12 @@
-/* Nokout: field look. Deep olive, brass, Bebas for the big words, DM Mono for labels and times. */
+/* Nokout: charcoal & brass (dark) and ivory & ink (light). Bebas for the big words. Follows the phone unless picked. */
 :root {
-  --ground: #1F241C;
-  --panel: #2A3125;
-  --well: #252B21;
-  --line: #343B2F;
-  --text: #EFE8D6;
-  --muted: #B9B19C;
-  --dim: #7C8370;
+  --ground: #1C1D1F;
+  --panel: #2A2B2E;
+  --well: #232427;
+  --line: #36383C;
+  --text: #F1ECE1;
+  --muted: #B8B2A6;
+  --dim: #85807A;
   --brass: #D4B06A;
   --late: #E8846B;
   --display: "Bebas Neue", "Oswald", "Arial Narrow", sans-serif;
@@ -162,20 +162,20 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
 
 /* ---- D/E look: stencil logo, Bird Dog's Bebas for the small details, dog-tag grades ---- */
 :root { --stencil: "Saira Stencil One", "Bebas Neue", sans-serif; --label: "Bebas Neue", "Oswald", "Arial Narrow", sans-serif; }
-:root[data-theme="khaki"] {
-  --ground: #E4DBC2; --panel: #EDE5CF; --well: #D8CEB2; --line: #C9BE9F;
-  --text: #262B1E; --muted: #57533F; --dim: #6A654F; --brass: #4B5A2E; --late: #A3402A;
+:root[data-theme="light"] {
+  --ground: #F6F3EC; --panel: #FFFFFF; --well: #EFEBE2; --line: #DED8CC;
+  --text: #1F2328; --muted: #55575C; --dim: #6E6A62; --brass: #9C7A35; --late: #B3402A;
   color-scheme: light;
 }
-:root[data-theme="khaki"] input[type="date"], :root[data-theme="khaki"] input[type="time"] { color-scheme: light; }
-:root[data-theme="khaki"] .talk-btn { background: var(--brass); color: var(--panel); border-color: var(--brass); }
-:root[data-theme="khaki"] .listening .talk-btn { background: var(--text); color: var(--ground); }
-:root[data-theme="khaki"] .toast { background: var(--text); color: var(--ground); }
-:root[data-theme="khaki"] .toast .link { color: var(--ground); }
+:root[data-theme="light"] input[type="date"], :root[data-theme="light"] input[type="time"] { color-scheme: light; }
+:root[data-theme="light"] .talk-btn { background: var(--brass); color: var(--panel); border-color: var(--brass); }
+:root[data-theme="light"] .listening .talk-btn { background: var(--text); color: var(--ground); }
+:root[data-theme="light"] .toast { background: var(--text); color: var(--ground); }
+:root[data-theme="light"] .toast .link { color: var(--ground); }
 
 .mark { font-family: var(--stencil); letter-spacing: .06em; text-transform: uppercase; }
 .mark.small { font-size: 30px; }
-:root[data-theme="khaki"] .mark { color: var(--brass); }
+:root[data-theme="light"] .mark { color: var(--brass); }
 .brand { display: flex; align-items: baseline; gap: 10px; }
 .orders { font: 400 15px/1 var(--label); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 .talk-word { font-family: var(--stencil); font-size: 26px; letter-spacing: .1em; text-transform: uppercase; }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nokout</title>
 <meta name="description" content="Say it. Forget it. Get it done.">
-<meta name="theme-color" content="#1F241C">
+<meta name="theme-color" content="#1C1D1F">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nokout">
@@ -367,8 +367,9 @@
     <div class="group">
       <h3>Look</h3>
       <div class="seg" role="radiogroup" aria-label="Look">
-        <label><input type="radio" name="theme" value="olive"> Olive (dark)</label>
-        <label><input type="radio" name="theme" value="khaki"> Khaki (light)</label>
+        <label><input type="radio" name="theme" value="auto"> Match my phone</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+        <label><input type="radio" name="theme" value="light"> Light</label>
       </div>
     </div>
 
@@ -396,7 +397,8 @@
   </form>
 </dialog>
 
-<script>try{var t=localStorage.getItem("nok-theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script>(function(){var t="auto";try{t=localStorage.getItem("nok-theme")||"auto";}catch(e){}if(t==="khaki")t="light";if(t==="olive")t="dark";
+var r=t==="auto"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):t;document.documentElement.dataset.theme=r;})();</script>
 <script src="/app.js" defer></script>
 </body>
 </html>
